@@ -6,6 +6,8 @@ Run after build_planner_sources.py. Only abilities linked by the reviewed planne
 sources or public Arcana events are exported, not the full potential table.
 `points` is the base PP for that step, before any discount. `modifiers` is the
 whole contribution at that level, not an increment over the previous level.
+`effectTags` groups actual permanent or triggered effects for card discovery;
+unlike `modifiers`, these labels must never be used to calculate sheet stats.
 """
 import argparse
 from collections import defaultdict
@@ -41,6 +43,18 @@ LEVEL_LABELS = {
     'NST_RATE_PREEMPTIVE_DEFEND': ('선제 방어 발생 확률', 'SI_POTEN_DESC_PASSIVE_30006_01'),
     'NST_RATE_DAMAGE_VAMPIRISM': ('생명력 흡수율', 'SI_POTEN_STAT_DESC_RRATE_DAMAGE_VAMPIRISM'),
     'NST_SUPER_ARMOR': ('강인도 최대치', 'SI_POTEN_STAT_DESC_SUPER_ARMOR'),
+}
+# The deck filter groups flat/rate bonuses by what changes, not what triggers
+# or scales the effect. In particular, turn speed is not action gauge.
+EFFECT_GROUPS = {
+    'NST_NV_RATE_ATK': '공격력', 'NST_NV_RATE_HP': '최대 생명력', 'NST_NV_RATE_DEF': '방어력',
+    'NST_RATE_CRITICAL_DAMAGE_REDUCE': '치명타 피해 저항',
+    'NST_RATE_DAMAGE_UP_SKILL_SPECIAL': '피해 증가', 'NST_RATE_DAMAGE_UP_ADJUST_MOON': '피해 증가',
+    'NST_RATE_DAMAGE_VAMPIRISM': '생명력 회복',
+}
+BUFF_ACTIONS = {
+    'AddDamage': '연쇄 피해', 'Barrier': '보호막', 'Heal': '생명력 회복',
+    'NovaForceUp': '노바 포스', 'SpeedGaugeUp': '행동 게이지', 'EnforceSkill': '추가 행동',
 }
 LEARNING_RULES = {
     'learn': 'SI_GUIDE_DESC_50402', 'discount': 'SI_GUIDE_DESC_50405',
@@ -115,6 +129,17 @@ def stat_name(key, text):
     return text(key)
 
 
+def effect_tags(rows, signals, buffs, text):
+    stats = {entry['PotenLevelStatType'] for row in rows for entry in row.get('PotenLevelStat', ())}
+    tags = set()
+    for key in {signals[code]['m_BuffStrID'] for row in rows for code in row.get('PotenLevelSe', ())}:
+        buff = buffs[key]
+        stats.update(entry['NKM_STAT_TYPE'] for entry in buff.get('Stats', ()))
+        tags.update(label for flag, label in BUFF_ACTIONS.items() if buff.get(flag))
+    tags.update(EFFECT_GROUPS.get(stat) or stat_name(stat, text) for stat in stats)
+    return sorted(tags)
+
+
 def build(tables, sources, events):
     digest = snapshot_digest(tables)
     if digest != ROWS_SHA256:
@@ -144,6 +169,7 @@ def build(tables, sources, events):
         if not rows or [r['PotenLevelValue'] for r in rows] != list(range(1, len(rows) + 1)):
             raise ValueError(f'Missing or ambiguous levels for potential {pid}')
         skills[pid] = {'name': text(definition['PotenName']), **audience(definition, heroes, text),
+                       'effectTags': effect_tags(rows, signals, buffs, text),
                        'levels': [project_level(r, stat_units, signals, buffs, text) for r in rows]}
     return {'build': BUILD, 'date': DATE, 'locale': 'ko',
             'source': {'catalogSha256': CATALOG_SHA256, 'rowsSha256': digest,
