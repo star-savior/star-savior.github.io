@@ -99,7 +99,7 @@ def detail(u, guide, catalog, editions, cards):
     title_line = f'<p class="edition-title">{esc(u["title"])}</p>' if u['title'] not in u['displayName'] else ''
     if u.get('alias'):
         title_line += f'<p class="edition-title">다른 표기 · {esc(u["alias"])}</p>'
-    head = f'''<section class="atlas-head"><div class="wrap entry-head"><div><a class="back" href="./">← 구원자 목록</a>{title_line}<h1>{display}</h1>{tags(u)}<p class="headline">{esc(guide['title'])}</p>{related}</div>
+    head = f'''<section class="atlas-head"><div class="wrap entry-head"><div><a class="back" href="./">← 구원자 목록</a>{title_line}<h1>{display}</h1>{tags(u)}<p class="headline">{esc(guide['title'])}</p><a class="plan-entry" href="../planner/?unit={uid}">이 구원자로 여정 세팅</a>{related}</div>
 <figure class="plate"><img src="art/plates/{uid}.webp" width="760" height="420" alt="{display}의 전투 도해. 캐릭터 일러스트 옆에 기본기부터 고유 패시브까지 네 스킬의 아이콘을 배치했습니다." fetchpriority="high"></figure></div></section>'''
     notes = []
     for n in guide['notes']:

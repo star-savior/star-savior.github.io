@@ -1,4 +1,4 @@
-"""Shared page shell for the two one-directory-deep static guides."""
+"""Shared page shell for the one-directory-deep guides and Journey planner."""
 from html import escape
 
 
@@ -16,15 +16,18 @@ def form_options(items, label):
 
 def document(area, title, description, content, catalog, *, listing=False, level_picker=False):
     nav = ['<a href="../">여정 서포트</a>']
-    for folder, label in [('characters', '구원자 도감'), ('arcana', '아르카나 도감')]:
+    for folder, label in [('characters', '구원자 도감'), ('arcana', '아르카나 도감'), ('planner', '여정 세팅')]:
         active = folder == area
-        current = (' aria-current="page"' if listing else ' aria-current="location"') if active else ''
+        current = (' aria-current="page"' if listing or area == 'planner' else ' aria-current="location"') if active else ''
         href = './' if active else f'../{folder}/'
         nav.append(f'<a href="{href}"{current}>{label}</a>')
     css = '<link rel="stylesheet" href="arcana.css">' if area == 'arcana' else ''
     script = '<script src="../guide-search.js" defer></script>' if listing else ''
     if level_picker:
         script += '<script src="levels.js" defer></script>'
+    if area == 'planner':
+        css = '<link rel="stylesheet" href="planner.css">'
+        script = '<script type="module" src="planner.js"></script>'
     return f'''<!doctype html>
 <html lang="ko"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

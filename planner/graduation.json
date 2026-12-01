@@ -1,0 +1,315 @@
+{
+  "build": 279579,
+  "source": {
+    "catalogSha256": "ddd914bbf9e6bbe34c1b137cc8fc6156380c64bc75f6379a20faef1e261105cb",
+    "rowsSha256": "138afb6d3f6f41e4a0339ee2d54a3389eeea57b039a7260bd8413ba2cc8e2175"
+  },
+  "attributes": [
+    {
+      "key": "JST_POWER",
+      "name": "힘",
+      "stat": "NST_ATK",
+      "statName": "공격력",
+      "unit": "",
+      "coefficient": 10000
+    },
+    {
+      "key": "JST_HEALTH",
+      "name": "체력",
+      "stat": "NST_HP",
+      "statName": "생명력",
+      "unit": "",
+      "coefficient": 60000
+    },
+    {
+      "key": "JST_ENDURANCE",
+      "name": "인내",
+      "stat": "NST_DEF",
+      "statName": "방어력",
+      "unit": "",
+      "coefficient": 5000
+    },
+    {
+      "key": "JST_FOCUS",
+      "name": "집중",
+      "stat": "NST_RATE_EFFECT_HIT",
+      "statName": "효과 적중",
+      "unit": "%",
+      "coefficient": 4
+    },
+    {
+      "key": "JST_PROTECT",
+      "name": "보호",
+      "stat": "NST_RATE_EFFECT_EVADE",
+      "statName": "효과 저항",
+      "unit": "%",
+      "coefficient": 4
+    }
+  ],
+  "difficulties": [
+    {
+      "id": 1,
+      "code": "SD_EASY",
+      "name": "쉬움",
+      "max": 500
+    },
+    {
+      "id": 2,
+      "code": "SD_NORMAL",
+      "name": "보통",
+      "max": 750
+    },
+    {
+      "id": 3,
+      "code": "SD_HARD",
+      "name": "어려움",
+      "max": 1250
+    }
+  ],
+  "roles": {
+    "JSRT_DEFENDER": {
+      "name": "디펜더",
+      "multipliers": [
+        8000,
+        11000,
+        11000,
+        10000,
+        10000
+      ]
+    },
+    "JSRT_STRIKER": {
+      "name": "스트라이커",
+      "multipliers": [
+        11000,
+        10000,
+        9000,
+        10000,
+        10000
+      ]
+    },
+    "JSRT_RANGER": {
+      "name": "레인저",
+      "multipliers": [
+        11000,
+        10000,
+        9000,
+        10000,
+        10000
+      ]
+    },
+    "JSRT_CASTER": {
+      "name": "캐스터",
+      "multipliers": [
+        12000,
+        9000,
+        9000,
+        10000,
+        10000
+      ]
+    },
+    "JSRT_SUPPORTER": {
+      "name": "서포터",
+      "multipliers": [
+        8000,
+        11000,
+        11000,
+        10000,
+        10000
+      ]
+    },
+    "JSRT_ASSASSIN": {
+      "name": "어쌔신",
+      "multipliers": [
+        12000,
+        9000,
+        9000,
+        10000,
+        10000
+      ]
+    }
+  },
+  "unitRoles": {
+    "1000": "JSRT_DEFENDER",
+    "1001": "JSRT_STRIKER",
+    "1002": "JSRT_RANGER",
+    "1003": "JSRT_CASTER",
+    "1005": "JSRT_CASTER",
+    "1008": "JSRT_RANGER",
+    "1009": "JSRT_DEFENDER",
+    "1010": "JSRT_STRIKER",
+    "1011": "JSRT_DEFENDER",
+    "1013": "JSRT_SUPPORTER",
+    "1014": "JSRT_STRIKER",
+    "1015": "JSRT_ASSASSIN",
+    "1016": "JSRT_STRIKER",
+    "1017": "JSRT_RANGER",
+    "1018": "JSRT_DEFENDER",
+    "1019": "JSRT_SUPPORTER",
+    "1020": "JSRT_CASTER",
+    "1021": "JSRT_CASTER",
+    "1023": "JSRT_CASTER",
+    "1024": "JSRT_SUPPORTER",
+    "1025": "JSRT_STRIKER",
+    "1026": "JSRT_STRIKER",
+    "1027": "JSRT_RANGER",
+    "1029": "JSRT_ASSASSIN",
+    "1030": "JSRT_ASSASSIN",
+    "1031": "JSRT_CASTER",
+    "1032": "JSRT_ASSASSIN",
+    "1033": "JSRT_STRIKER",
+    "1034": "JSRT_RANGER",
+    "1039": "JSRT_RANGER",
+    "1040": "JSRT_STRIKER",
+    "1041": "JSRT_DEFENDER",
+    "1042": "JSRT_RANGER",
+    "1043": "JSRT_RANGER",
+    "1044": "JSRT_STRIKER",
+    "1045": "JSRT_DEFENDER",
+    "1046": "JSRT_ASSASSIN",
+    "1049": "JSRT_RANGER",
+    "1051": "JSRT_STRIKER",
+    "1052": "JSRT_CASTER",
+    "1053": "JSRT_ASSASSIN",
+    "1054": "JSRT_SUPPORTER",
+    "1055": "JSRT_SUPPORTER",
+    "1056": "JSRT_CASTER",
+    "1057": "JSRT_CASTER",
+    "1058": "JSRT_ASSASSIN",
+    "1059": "JSRT_SUPPORTER",
+    "1060": "JSRT_CASTER",
+    "1061": "JSRT_STRIKER",
+    "1501": "JSRT_DEFENDER",
+    "1502": "JSRT_DEFENDER",
+    "1506": "JSRT_ASSASSIN",
+    "1507": "JSRT_SUPPORTER",
+    "1508": "JSRT_RANGER",
+    "1509": "JSRT_ASSASSIN",
+    "1510": "JSRT_STRIKER",
+    "1511": "JSRT_RANGER",
+    "3001": "JSRT_DEFENDER",
+    "3002": "JSRT_RANGER",
+    "3003": "JSRT_RANGER"
+  },
+  "bands": [
+    {
+      "min": 0,
+      "name": "G"
+    },
+    {
+      "min": 25,
+      "name": "G+"
+    },
+    {
+      "min": 50,
+      "name": "F"
+    },
+    {
+      "min": 75,
+      "name": "F+"
+    },
+    {
+      "min": 100,
+      "name": "E"
+    },
+    {
+      "min": 125,
+      "name": "E+"
+    },
+    {
+      "min": 150,
+      "name": "D"
+    },
+    {
+      "min": 175,
+      "name": "D+"
+    },
+    {
+      "min": 200,
+      "name": "C"
+    },
+    {
+      "min": 250,
+      "name": "C+"
+    },
+    {
+      "min": 300,
+      "name": "B"
+    },
+    {
+      "min": 350,
+      "name": "B+"
+    },
+    {
+      "min": 400,
+      "name": "A"
+    },
+    {
+      "min": 450,
+      "name": "A+"
+    },
+    {
+      "min": 500,
+      "name": "SG"
+    },
+    {
+      "min": 525,
+      "name": "SG+"
+    },
+    {
+      "min": 550,
+      "name": "SF"
+    },
+    {
+      "min": 575,
+      "name": "SF+"
+    },
+    {
+      "min": 600,
+      "name": "SE"
+    },
+    {
+      "min": 625,
+      "name": "SE+"
+    },
+    {
+      "min": 650,
+      "name": "SD"
+    },
+    {
+      "min": 675,
+      "name": "SD+"
+    },
+    {
+      "min": 700,
+      "name": "SC"
+    },
+    {
+      "min": 725,
+      "name": "SC+"
+    },
+    {
+      "min": 750,
+      "name": "SB"
+    },
+    {
+      "min": 850,
+      "name": "SB+"
+    },
+    {
+      "min": 950,
+      "name": "SA"
+    },
+    {
+      "min": 1050,
+      "name": "SA+"
+    },
+    {
+      "min": 1150,
+      "name": "SSG"
+    },
+    {
+      "min": 1250,
+      "name": "SSG+"
+    }
+  ]
+}

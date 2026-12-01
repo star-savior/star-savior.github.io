@@ -190,7 +190,7 @@ def relatives(card, family, units):
 def detail(card, note, catalog, entries, skills, units, family):
     labels = (card['grade'], card['stat'] + ' 훈련', card.get('classTag'), card.get('specialTag'))
     tags = ''.join(f'<li>{esc(s)}</li>' for s in labels if s)
-    head = f'<section class="atlas-head"><div class="wrap entry-head"><div><a class="back" href="./">← 아르카나 목록</a><p class="edition-title">{esc(card["owner"])}</p><h1>{esc(card["name"])}</h1><ul class="identity-tags" aria-label="카드 정보">{tags}</ul><p class="headline">{esc(note)}</p></div><figure class="plate">{art(card, "plates")}</figure></div></section>'
+    head = f'''<section class="atlas-head"><div class="wrap entry-head"><div><a class="back" href="./">← 아르카나 목록</a><p class="edition-title">{esc(card["owner"])}</p><h1>{esc(card["name"])}</h1><ul class="identity-tags" aria-label="카드 정보">{tags}</ul><p class="headline">{esc(note)}</p><a class="plan-entry" href="../planner/?cards={card["id"]}">이 카드로 여정 세팅</a></div><figure class="plate">{art(card, "plates")}</figure></div></section>'''
     sections = [('effects', '레벨별 효과', effects_section(card)), ('events', '연계 이벤트', events_section(entries)),
                 ('potentials', '잠재력 학습', potentials_section(entries, skills, units)),
                 ('expert', '심화 자율 여정', expert_section(card, catalog['expertMode'])),

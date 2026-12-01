@@ -3,6 +3,7 @@
 .guide :is(input, select, button):focus-visible { outline: 3px solid #1769ab; outline-offset: 3px; }
 .atlas-head { color: var(--snow); background: radial-gradient(ellipse at 84% 35%, #28455c, #162c43 54%, var(--night)); border-bottom: 4px solid #9ebdc0; }
 .atlas-head a:focus-visible { outline-color: var(--star); }
+.plan-entry { display: inline-flex; align-items: center; min-height: 44px; margin-top: .5rem; color: var(--star); font-weight: 700; }
 .roster-hero, .entry-head { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .88fr); gap: clamp(2rem, 6vw, 5rem); align-items: center; padding-block: clamp(2.25rem, 5vw, 4.3rem); }
 .folio, .overline { font-size: .81rem; font-weight: 700; letter-spacing: .045em; }
 .folio { display: flex; align-items: center; gap: .65rem; color: var(--sky); }
