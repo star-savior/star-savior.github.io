@@ -6,8 +6,8 @@ Run after build_planner_sources.py. Only abilities linked by the reviewed planne
 sources or public Arcana events are exported, not the full potential table.
 `points` is the base PP for that step, before any discount. `modifiers` is the
 whole contribution at that level, not an increment over the previous level.
-`effectTags` groups actual permanent or triggered effects for card discovery;
-unlike `modifiers`, these labels must never be used to calculate sheet stats.
+`effectTags` and the Arcana-only `cardAmounts` are display data. Never sum
+their conditional effects, chances or stack limits into the graduation sheet.
 """
 import argparse
 from collections import defaultdict
@@ -56,6 +56,33 @@ BUFF_ACTIONS = {
     'AddDamage': '연쇄 피해', 'Barrier': '보호막', 'Heal': '생명력 회복',
     'NovaForceUp': '노바 포스', 'SpeedGaugeUp': '행동 게이지', 'EnforceSkill': '추가 행동',
 }
+# Representative SE rows of the pinned card skills. Several rows can award the
+# same buff under alternative conditions; show it once, not as additive stats.
+# Only the short Korean conditions are editorial. Amounts come from the actual
+# row/override, including the buffs behind named effects like 천문의 묘리.
+PER_ENHANCEMENT = '스킬 사용 시 강화 효과 1개당 · 최대 5개'
+CARD_TRIGGERS = {
+    1100303: '스킬 사용 후 지금이니! 1중첩당',
+    1101101: '도발 상태인 적에게 피격', 1101103: '규율 상태에서 피격',
+    1101401: '공격 외 스킬 후 · {turns}턴', 1101402: '공격 외 스킬 후',
+    1102601: '특수기·궁극기 치명타', 1102901: '피격 후 회피 · {turns}턴',
+    1104301: PER_ENHANCEMENT, 1104306: PER_ENHANCEMENT,
+    1104601: '특수기 사용', 1104602: '턴 시작 · 달 속성 대상',
+    1105101: '스킬 사용 후 생명력 50% 이상', 1105501: '특수기·궁극기 사용 후',
+    1106001: '타격 후 치명타 대상 1명당', 1300201: '치명타 후 적 전체 · 자신의 턴 1회',
+    2500101: '피격 시 생명력 25% 이하 · {cool}턴에 1회', 2500201: '특수기 타격 후 · 특수기 피해',
+    2500401: '강인도 격파 대상 타격 후', 3000101: '최초 전투 시작 · {turns}턴',
+    3000401: '피격 시 자신의 강인도 미격파', 3000501: '턴 시작 · {cool}턴에 1회',
+    3100201: '타격 시 생명력 50% 이상', 3100202: '피격 시 생명력 50% 미만',
+    3100401: '타격 시 · 턴 종료 시 초기화', 3200301: '단일 공격 특수기 타격 후 · 턴당 1회',
+    3200401: '기본기 사용', 3200501: '전체 공격 후 치명타 대상 1명당',
+    3300101: '턴 시작', 3300201: '최초 전투 시작 · {turns}턴',
+    3300301: '피격 후 생명력 50% 이하 · {turns}턴 · 전투당 1회',
+    3300401: '전체 공격 후 증표 · {turns}턴', 3300402: '증표 상태로 타격 시 추가',
+    3400201: '턴 시작', 3400401: '강인도 격파 대상 기본기 타격',
+    3400501: '단일 공격 타격', 3400502: '단일 공격 시 약화 효과가 없으면 추가',
+    3500201: '턴 시작', 3500401: '공격 외 특수기 사용 후',
+}
 LEARNING_RULES = {
     'learn': 'SI_GUIDE_DESC_50402', 'discount': 'SI_GUIDE_DESC_50405',
     'role': 'SI_GUIDE_DESC_50407', 'category': 'SI_GUIDE_DESC_50408',
@@ -63,16 +90,15 @@ LEARNING_RULES = {
 }
 
 
-def public_ids(sources, events):
-    if sources['build'] != BUILD or events['build'] != BUILD:
-        raise ValueError('Planner sources and Arcana events must be from the reviewed release')
-    ids = set(sources['potentialIds'])
-    for card in events['cards'].values():
-        for event in card:
-            for outcome in event['outcomes']:
-                for branch in ('success', 'failure'):
-                    ids.update(r['id'] for r in outcome.get(branch, ()) if r['kind'] == 'potential')
-    return sorted(ids)
+def card_potential_ids(events):
+    def offered(rewards):
+        for reward in rewards:
+            if reward['kind'] == 'potential':
+                yield reward['id']
+            elif reward['kind'] == 'pool':
+                yield from offered(reward['candidates'])
+    return {pid for card in events['cards'].values() for event in card for outcome in event['outcomes']
+            for side in ('success', 'failure') for pid in offered(outcome.get(side, ()))}
 
 
 def audience(row, heroes, text):
@@ -129,6 +155,10 @@ def stat_name(key, text):
     return text(key)
 
 
+def effect_name(stat, text):
+    return EFFECT_GROUPS.get(stat) or stat_name(stat, text)
+
+
 def effect_tags(rows, signals, buffs, text):
     stats = {entry['PotenLevelStatType'] for row in rows for entry in row.get('PotenLevelStat', ())}
     tags = set()
@@ -136,15 +166,79 @@ def effect_tags(rows, signals, buffs, text):
         buff = buffs[key]
         stats.update(entry['NKM_STAT_TYPE'] for entry in buff.get('Stats', ()))
         tags.update(label for flag, label in BUFF_ACTIONS.items() if buff.get(flag))
-    tags.update(EFFECT_GROUPS.get(stat) or stat_name(stat, text) for stat in stats)
+    tags.update(effect_name(stat, text) for stat in stats)
     return sorted(tags)
+
+
+def triggered_amounts(signal, buff, text):
+    note = CARD_TRIGGERS[signal['m_SEID']].format(turns=signal['m_BuffLifeTurn'], cool=signal['SeCoolTurn'])
+    stacks = buff.get('BuffLevelMax', 1)
+    overrides = signal.get('Stats', ())
+    for i, base in enumerate(buff.get('Stats', ())):
+        entry = base | overrides[i] if overrides else base
+        stat = entry['NKM_STAT_TYPE']
+        if stat == 'NST_RATE_REVENGE_ATTACK':
+            # The proc guarantees a counter. Its activation chance is not an
+            # unconditional +100% counter-rate modifier.
+            amount = f"{signal['m_Condition']['m_fActiveRate'] / 100:g}%"
+        elif stat == 'NST_RATE_DAMAGE_VAMPIRISM':
+            amount = f"가한 피해의 {entry['NKM_STAT_TYPE_RATE'] / 100:g}%"
+        else:
+            if 'NKM_STAT_TYPE_VALUE' in entry:
+                value, unit = entry['NKM_STAT_TYPE_VALUE'], ''
+            elif stat == 'NST_SUPER_ARMOR_DAMAGE':
+                # 달콤한 꿈 uses the RATE field for flat toughness damage.
+                value, unit = entry['NKM_STAT_TYPE_RATE'], ''
+            else:
+                value, unit = entry['NKM_STAT_TYPE_RATE'] / 100, '%'
+            amount = f'{value:+g}{unit}'
+            if stacks > 1:
+                yield effect_name(stat, text), f'{amount}씩 ({note} · {stacks}중첩 {value * stacks:+g}{unit})'
+                continue
+        yield effect_name(stat, text), f'{amount} ({note})'
+    for action in ('AddDamage', 'Barrier', 'Heal'):
+        if buff.get(action):
+            scale = signal[action + 'StatType']
+            basis = '최대 생명력' if scale == 'NST_HP' else text(scale)
+            yield BUFF_ACTIONS[action], f"{basis}의 {signal[action + 'Rate'] / 100:g}% ({note})"
+    if buff.get('NovaForceUp'):
+        yield BUFF_ACTIONS['NovaForceUp'], f"{signal['NovaForceValue']:+g} ({note})"
+    if buff.get('SpeedGaugeUp'):
+        yield BUFF_ACTIONS['SpeedGaugeUp'], f"{signal['SpeedGaugeRate'] / 100:+g}% ({note})"
+
+
+def card_amounts(rows, skill, stat_units, signals, buffs, text):
+    amounts = defaultdict(list)
+    first, last = skill['levels'][0], skill['levels'][-1]
+    end_values = {m['stat']: m['value'] for m in last['modifiers']}
+    for m in first['modifiers']:
+        stat = m['stat']
+        unit = stat_units[stat]
+        amount = f"{m['value']:+g}{unit}"
+        if first['level'] != last['level']:
+            amount += f" → {end_values[stat]:+g}{unit} (Lv.{first['level']}→{last['level']})"
+        amounts[effect_name(stat, text)].append(amount)
+    for row in rows:
+        for code in row.get('PotenLevelSe', ()):
+            signal = signals[code]
+            if signal['m_SEID'] in CARD_TRIGGERS:
+                if len(rows) != 1:
+                    raise ValueError(f'Review per-level triggered card amounts for {code}')
+                for tag, amount in triggered_amounts(signal, buffs[signal['m_BuffStrID']], text):
+                    amounts[tag].append(amount)
+    if set(amounts) != set(skill['effectTags']):
+        raise ValueError(f"Incomplete card amounts for {skill['name']}: {sorted(amounts)} vs {skill['effectTags']}")
+    return {tag: ' / '.join(values) for tag, values in amounts.items()}
 
 
 def build(tables, sources, events):
     digest = snapshot_digest(tables)
     if digest != ROWS_SHA256:
         raise ValueError(f'Prepared potential tables do not match build {BUILD}: {digest}')
-    ids = public_ids(sources, events)
+    if sources['build'] != BUILD or events['build'] != BUILD:
+        raise ValueError('Planner sources and Arcana events must be from the reviewed release')
+    card_ids = card_potential_ids(events)
+    ids = sorted(set(sources['potentialIds']) | card_ids)
     selection = snapshot_digest({'potentialIds': ids})
     if selection != SELECTION_SHA256:
         raise ValueError(f'Unexpected public potential source IDs: {selection}')
@@ -171,6 +265,8 @@ def build(tables, sources, events):
         skills[pid] = {'name': text(definition['PotenName']), **audience(definition, heroes, text),
                        'effectTags': effect_tags(rows, signals, buffs, text),
                        'levels': [project_level(r, stat_units, signals, buffs, text) for r in rows]}
+        if pid in card_ids:
+            skills[pid]['cardAmounts'] = card_amounts(rows, skills[pid], stat_units, signals, buffs, text)
     return {'build': BUILD, 'date': DATE, 'locale': 'ko',
             'source': {'catalogSha256': CATALOG_SHA256, 'rowsSha256': digest,
                        'selectionSha256': selection},

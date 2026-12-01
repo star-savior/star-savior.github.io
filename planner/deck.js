@@ -39,7 +39,8 @@ function potentials(ids, skills) {
   const items = Array.from(ids, (id, order) => {
     const skill = skills[id];
     const levels = skill.levels.map(l => `<div><dt>Lv.${l.level}</dt><dd>${esc(l.description)}</dd></div>`).join('');
-    return `<li data-skill="${id}" data-order="${order}"><details><summary><span>${esc(skill.name)}<small class="deck-provider"></small></span></summary><p class="deck-effect-tags">효과 분류: ${esc(skill.effectTags.join(' · '))}</p><dl>${levels}</dl></details></li>`;
+    const amounts = skill.effectTags.map(tag => `<small class="deck-provider" data-effect="${esc(tag)}">${esc(effectAliases.get(tag) || tag)} ${esc(skill.cardAmounts[tag])}</small>`).join(' ');
+    return `<li data-skill="${id}" data-order="${order}"><details><summary><span class="deck-skill-line"><b>${esc(skill.name)}</b> ${amounts}</span></summary><dl>${levels}</dl></details></li>`;
   }).join('');
   return `<div class="deck-potentials"><b>잠재력 후보</b>${items ? `<ul>${items}</ul>` : '<p>없음</p>'}</div>`;
 }
@@ -57,14 +58,16 @@ function effectsInQuery(words, names, maxWords) {
   return [...tags];
 }
 
-function markProviders(scope, skills, tags) {
+function markProviders(scope, tags) {
   for (const list of scope.querySelectorAll('.deck-potentials ul')) {
     const rows = Array.from(list.children, row => {
-      const effects = skills[row.dataset.skill].effectTags;
-      const label = tags.filter(tag => effects.includes(tag)).join(' · ');
-      const hint = row.querySelector('.deck-provider');
-      if (hint.textContent !== label) hint.textContent = label;
-      return {row, rank: Number(row.dataset.order) + (label ? 0 : list.childElementCount)};
+      let matched = false;
+      for (const amount of row.querySelectorAll('[data-effect]')) {
+        const match = tags.includes(amount.dataset.effect);
+        amount.toggleAttribute('data-match', match);
+        matched ||= match;
+      }
+      return {row, rank: Number(row.dataset.order) + (matched ? 0 : list.childElementCount)};
     });
     // Move the existing disclosures: an open level description stays open.
     rows.sort((a,b) => a.rank - b.rank).forEach(({row}, i) => {
@@ -96,7 +99,7 @@ export function setupDeck(root, data, state, onChange) {
     <ol class="deck-rail" aria-label="편성 칸 선택"></ol><ul class="deck-held" aria-label="편성한 카드와 잠재력"></ul>
     <p class="deck-status" role="status" aria-atomic="true" tabindex="-1"></p></section>
     <section class="deck-library" aria-label="편성할 카드 찾기"><header class="deck-heading"><h2 class="deck-target" tabindex="-1"></h2><button type="button" data-cancel>교체 취소</button></header>
-    <p class="deck-note">카드 그림을 누르면 편성되고, 잠재력 이름을 누르면 레벨별 효과만 펼쳐집니다.</p>
+    <p class="deck-note">카드 그림을 누르면 편성됩니다. 잠재력 이름 옆에서 상승량을 비교하고, 이름을 눌러 레벨별 설명을 보세요.</p>
     <div class="deck-filters"><label>카드·인물·잠재력·효과 검색<input type="search" placeholder="예: 카넬리아, 치확, 치피" autocomplete="off"></label>
     <label>등급<select data-grade><option value="">모든 등급</option><option>SSR</option><option>SR</option><option>R</option></select></label>
     <label>훈련<select data-training><option value="">모든 훈련</option>${['힘','체력','인내','집중','보호'].map(s => `<option>${s}</option>`).join('')}</select></label>
@@ -133,7 +136,7 @@ export function setupDeck(root, data, state, onChange) {
       const {card, effects} = cards.get(id);
       return `<li class="deck-card" data-active="${active === i}"><button type="button" class="deck-face" data-replace="${i}" aria-label="${i + 1}번 칸: ${esc(card.name)} (${esc(card.owner)}) 교체"><span class="deck-strip"><b>${i + 1}번 칸</b><span>교체</span></span>${illustration(card)}</button>${effects}<button type="button" class="deck-remove" data-remove="${i}" aria-label="${i + 1}번 칸의 ${esc(card.name)} 빼기">이 칸 비우기</button></li>`;
     }).join('');
-    if (providerTags.length) markProviders(held, data.skills, providerTags);
+    if (providerTags.length) markProviders(held, providerTags);
   }
 
   function occupiedElsewhere(card) {
@@ -174,8 +177,8 @@ export function setupDeck(root, data, state, onChange) {
     const explain = selected.length ? selected : effectsInQuery(words, queryNames, maxEffectWords);
     if (explain.length !== providerTags.length || explain.some((tag, i) => tag !== providerTags[i])) {
       providerTags = explain;
-      markProviders(catalog, data.skills, explain);
-      markProviders(held, data.skills, explain);
+      markProviders(catalog, explain);
+      markProviders(held, explain);
     }
     let count = 0;
     for (const li of catalog.children) {

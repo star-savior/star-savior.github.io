@@ -50,13 +50,13 @@
 .deck-potentials details > summary { display: flex; align-items: center; justify-content: space-between; gap: .4rem; min-height: 44px; padding: .35rem .2rem; color: var(--teal); font-size: .93rem; }
 .deck-potentials details > summary::after { content: ''; flex: none; width: .42rem; height: .42rem; margin-right: .25rem; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); }
 .deck-potentials details[open] > summary::after { content: ''; transform: rotate(45deg); }
-.deck-provider { display: block; margin-top: .12rem; color: var(--ink); font-size: .8rem; font-weight: 550; line-height: 1.45; }
-.deck-provider:empty { display: none; }
-.deck-potentials summary:has(.deck-provider:not(:empty)) { border-inline-start: 3px solid var(--teal); padding-inline: .45rem; background: var(--deck-wash); }
+.deck-skill-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .45rem; min-width: 0; }
+.deck-provider { color: var(--ink); font-size: .82rem; font-weight: 500; line-height: 1.45; font-variant-numeric: tabular-nums; }
+.deck-provider[data-match] { font-weight: 750; }
+.deck-potentials summary:has([data-match]) { box-shadow: inset 3px 0 var(--teal); padding-inline-start: .45rem; background: var(--deck-wash); }
 .deck-potentials dl { padding: .1rem .5rem .45rem; border-left: 2px solid var(--deck-edge); }
 .deck-potentials dt { color: var(--teal); font-weight: 700; font-size: .82rem; }
 .deck-potentials dd { margin: 0; font-size: .88rem; white-space: pre-line; }
-.deck-potentials .deck-effect-tags { margin: .1rem 0 .35rem; color: var(--muted); font-size: .82rem; }
 .deck-potentials dl > div + div { margin-top: .4rem; }
 .deck-remove { width: 100%; min-height: 44px; margin-top: .65rem; border: 1px solid var(--deck-edge); border-radius: .2rem; padding: .25rem; color: var(--muted); background: #fff; }
 .deck-status:not(:empty) { margin-top: 1rem; padding: .5rem .75rem; border-inline-start: 3px solid var(--teal); background: var(--deck-wash); }
@@ -86,6 +86,9 @@
   .deck-rail button { flex-direction: column; align-items: center; padding-inline: .12rem; }
   .deck-held, .deck-catalog { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
   .deck-card { padding: .4rem; }
+  .deck-potentials details > summary, .deck-potentials summary:has([data-match]) { gap: .1rem; padding-inline: .25rem 0; }
+  .deck-potentials details > summary::after { width: .32rem; height: .32rem; margin-right: 0; }
+  .deck-skill-line { column-gap: .18rem; }
   .deck-filters { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; }
   .deck-filters label:first-child, .deck-filters label:last-child { grid-column: 1 / -1; }
 }
