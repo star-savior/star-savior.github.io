@@ -60,13 +60,13 @@ BUFF_ACTIONS = {
 # same buff under alternative conditions; show it once, not as additive stats.
 # Only the short Korean conditions are editorial. Amounts come from the actual
 # row/override, including the buffs behind named effects like 천문의 묘리.
-PER_ENHANCEMENT = '스킬 사용 시 강화 효과 1개당 · 최대 5개'
+PER_ENHANCEMENT = (1104301, 1104306)
 CARD_TRIGGERS = {
     1100303: '스킬 사용 후 지금이니! 1중첩당',
     1101101: '도발 상태인 적에게 피격', 1101103: '규율 상태에서 피격',
     1101401: '공격 외 스킬 후 · {turns}턴', 1101402: '공격 외 스킬 후',
     1102601: '특수기·궁극기 치명타', 1102901: '피격 후 회피 · {turns}턴',
-    1104301: PER_ENHANCEMENT, 1104306: PER_ENHANCEMENT,
+    **dict.fromkeys(PER_ENHANCEMENT, '스킬 사용 시 강화 효과 1개당'),
     1104601: '특수기 사용', 1104602: '턴 시작 · 달 속성 대상',
     1105101: '스킬 사용 후 생명력 50% 이상', 1105501: '특수기·궁극기 사용 후',
     1106001: '타격 후 치명타 대상 1명당', 1300201: '치명타 후 적 전체 · 자신의 턴 1회',
@@ -170,9 +170,13 @@ def effect_tags(rows, signals, buffs, text):
     return sorted(tags)
 
 
-def triggered_amounts(signal, buff, text):
+def triggered_amounts(signal, buff, text, group):
     note = CARD_TRIGGERS[signal['m_SEID']].format(turns=signal['m_BuffLifeTurn'], cool=signal['SeCoolTurn'])
-    stacks = buff.get('BuffLevelMax', 1)
+    per_enhancement = signal['m_SEID'] in PER_ENHANCEMENT
+    # These two stats use one native grant per owned enhancement (five rows
+    # per stat), rather than the ordinary BuffLevelMax stack mechanism.
+    stacks = (sum(s['m_BuffStrID'] == signal['m_BuffStrID'] for s in group)
+              if per_enhancement else buff.get('BuffLevelMax', 1))
     overrides = signal.get('Stats', ())
     for i, base in enumerate(buff.get('Stats', ())):
         entry = base | overrides[i] if overrides else base
@@ -180,9 +184,11 @@ def triggered_amounts(signal, buff, text):
         if stat == 'NST_RATE_REVENGE_ATTACK':
             # The proc guarantees a counter. Its activation chance is not an
             # unconditional +100% counter-rate modifier.
-            amount = f"{signal['m_Condition']['m_fActiveRate'] / 100:g}%"
+            peak = signal['m_Condition']['m_fActiveRate'] / 100
+            amount = f'{peak:g}%'
         elif stat == 'NST_RATE_DAMAGE_VAMPIRISM':
-            amount = f"가한 피해의 {entry['NKM_STAT_TYPE_RATE'] / 100:g}%"
+            peak = entry['NKM_STAT_TYPE_RATE'] / 100
+            amount = f'가한 피해의 {peak:g}%'
         else:
             if 'NKM_STAT_TYPE_VALUE' in entry:
                 value, unit = entry['NKM_STAT_TYPE_VALUE'], ''
@@ -192,19 +198,24 @@ def triggered_amounts(signal, buff, text):
             else:
                 value, unit = entry['NKM_STAT_TYPE_RATE'] / 100, '%'
             amount = f'{value:+g}{unit}'
+            peak = value * stacks
             if stacks > 1:
-                yield effect_name(stat, text), f'{amount}씩 ({note} · {stacks}중첩 {value * stacks:+g}{unit})'
+                cap = f'{stacks}개' if per_enhancement else f'{stacks}중첩'
+                yield effect_name(stat, text), f'{amount}씩 ({note} · {cap} {peak:+g}{unit})', peak
                 continue
-        yield effect_name(stat, text), f'{amount} ({note})'
+        yield effect_name(stat, text), f'{amount} ({note})', peak
     for action in ('AddDamage', 'Barrier', 'Heal'):
         if buff.get(action):
             scale = signal[action + 'StatType']
             basis = '최대 생명력' if scale == 'NST_HP' else text(scale)
-            yield BUFF_ACTIONS[action], f"{basis}의 {signal[action + 'Rate'] / 100:g}% ({note})"
+            rate = signal[action + 'Rate'] / 100
+            yield BUFF_ACTIONS[action], f'{basis}의 {rate:g}% ({note})', rate
     if buff.get('NovaForceUp'):
-        yield BUFF_ACTIONS['NovaForceUp'], f"{signal['NovaForceValue']:+g} ({note})"
+        value = signal['NovaForceValue']
+        yield BUFF_ACTIONS['NovaForceUp'], f'{value:+g} ({note})', value
     if buff.get('SpeedGaugeUp'):
-        yield BUFF_ACTIONS['SpeedGaugeUp'], f"{signal['SpeedGaugeRate'] / 100:+g}% ({note})"
+        rate = signal['SpeedGaugeRate'] / 100
+        yield BUFF_ACTIONS['SpeedGaugeUp'], f'{rate:+g}% ({note})', rate
 
 
 def card_amounts(rows, skill, stat_units, signals, buffs, text):
@@ -217,18 +228,20 @@ def card_amounts(rows, skill, stat_units, signals, buffs, text):
         amount = f"{m['value']:+g}{unit}"
         if first['level'] != last['level']:
             amount += f" → {end_values[stat]:+g}{unit} (Lv.{first['level']}→{last['level']})"
-        amounts[effect_name(stat, text)].append(amount)
+        amounts[effect_name(stat, text)].append((amount, end_values[stat]))
     for row in rows:
-        for code in row.get('PotenLevelSe', ()):
-            signal = signals[code]
+        group = [signals[code] for code in row.get('PotenLevelSe', ())]
+        for signal in group:
             if signal['m_SEID'] in CARD_TRIGGERS:
                 if len(rows) != 1:
-                    raise ValueError(f'Review per-level triggered card amounts for {code}')
-                for tag, amount in triggered_amounts(signal, buffs[signal['m_BuffStrID']], text):
-                    amounts[tag].append(amount)
+                    raise ValueError(f"Review per-level triggered card amounts for {signal['m_SEStrID']}")
+                for tag, amount, peak in triggered_amounts(signal, buffs[signal['m_BuffStrID']], text, group):
+                    amounts[tag].append((amount, peak))
     if set(amounts) != set(skill['effectTags']):
         raise ValueError(f"Incomplete card amounts for {skill['name']}: {sorted(amounts)} vs {skill['effectTags']}")
-    return {tag: ' / '.join(values) for tag, values in amounts.items()}
+    # Compare one stated effect at a time, not a sum of rewards/conditions.
+    return {tag: {'text': ' / '.join(line for line, _ in values), 'peak': max(v for _, v in values)}
+            for tag, values in amounts.items()}
 
 
 def build(tables, sources, events):

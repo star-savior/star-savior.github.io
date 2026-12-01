@@ -23,10 +23,13 @@ function indexCards(data) {
       outcome.failure?.forEach(include);
     }
     const skills = [...ids].map(id => data.skills[id]);
-    const tags = new Set(skills.flatMap(s => s.effectTags));
+    const peaks = new Map();
+    for (const skill of skills) for (const [tag, amount] of Object.entries(skill.cardAmounts)) {
+      peaks.set(tag, Math.max(peaks.get(tag) ?? -Infinity, amount.peak));
+    }
     const words = [card.name, card.owner, card.grade, card.stat, card.id,
-      ...[...tags].map(effectLabel), ...skills.flatMap(s => [s.name, ...s.levels.map(l => l.description)])];
-    index.set(card.id, {card, ids, tags, effects: potentials(ids, data.skills), terms: words.map(fold).join('|')});
+      ...[...peaks.keys()].map(effectLabel), ...skills.flatMap(s => [s.name, ...s.levels.map(l => l.description)])];
+    index.set(card.id, {card, ids, peaks, effects: potentials(ids, data.skills), terms: words.map(fold).join('|')});
   }
   return index;
 }
@@ -39,7 +42,7 @@ function potentials(ids, skills) {
   const items = Array.from(ids, (id, order) => {
     const skill = skills[id];
     const levels = skill.levels.map(l => `<div><dt>Lv.${l.level}</dt><dd>${esc(l.description)}</dd></div>`).join('');
-    const amounts = skill.effectTags.map(tag => `<small class="deck-provider" data-effect="${esc(tag)}">${esc(effectAliases.get(tag) || tag)} ${esc(skill.cardAmounts[tag])}</small>`).join(' ');
+    const amounts = skill.effectTags.map(tag => `<small class="deck-provider" data-effect="${esc(tag)}">${esc(effectAliases.get(tag) || tag)} ${esc(skill.cardAmounts[tag].text)}</small>`).join(' ');
     return `<li data-skill="${id}" data-order="${order}"><details><summary><span class="deck-skill-line"><b>${esc(skill.name)}</b> ${amounts}</span></summary><dl>${levels}</dl></details></li>`;
   }).join('');
   return `<div class="deck-potentials"><b>잠재력 후보</b>${items ? `<ul>${items}</ul>` : '<p>없음</p>'}</div>`;
@@ -58,7 +61,16 @@ function effectsInQuery(words, names, maxWords) {
   return [...tags];
 }
 
-function markProviders(scope, tags) {
+const highestFirst = (a,b) => a === b ? 0 : b - a;
+
+// Move existing nodes so an open level description survives a sort.
+function placeRows(list, rows) {
+  rows.forEach(({row}, i) => {
+    if (row !== list.children[i]) list.insertBefore(row, list.children[i]);
+  });
+}
+
+function markProviders(scope, tags, order, skills) {
   for (const list of scope.querySelectorAll('.deck-potentials ul')) {
     const rows = Array.from(list.children, row => {
       let matched = false;
@@ -67,12 +79,10 @@ function markProviders(scope, tags) {
         amount.toggleAttribute('data-match', match);
         matched ||= match;
       }
-      return {row, rank: Number(row.dataset.order) + (matched ? 0 : list.childElementCount)};
+      const peak = skills[row.dataset.skill].cardAmounts[order]?.peak ?? -Infinity;
+      return {row, peak, rank: Number(row.dataset.order) + (matched ? 0 : list.childElementCount)};
     });
-    // Move the existing disclosures: an open level description stays open.
-    rows.sort((a,b) => a.rank - b.rank).forEach(({row}, i) => {
-      if (row !== list.children[i]) list.insertBefore(row, list.children[i]);
-    });
+    placeRows(list, rows.sort((a,b) => highestFirst(a.peak,b.peak) || a.rank - b.rank));
   }
 }
 
@@ -107,7 +117,10 @@ export function setupDeck(root, data, state, onChange) {
     <details class="deck-effect-filter"><summary>잠재력 효과 <span data-effect-summary></span></summary>
     <fieldset><legend>고른 효과가 모두 후보에 있는 카드만 표시합니다. 카드 아래에는 해당 효과를 주는 잠재력이 먼저 나옵니다. 조건부 효과도 포함합니다.</legend>
     <div class="deck-effect-options">${effectOptions}</div></fieldset></details>
-    <div class="deck-results"><p role="status" data-results></p><button type="button" data-reset-filters>필터 초기화</button></div>
+    <div class="deck-results"><p role="status" data-results></p>
+    <label class="deck-sort" hidden>카드 정렬<select data-sort-effect aria-describedby="deck-sort-note"></select></label>
+    <button type="button" data-reset-filters>필터 초기화</button></div>
+    <p class="deck-sort-note" id="deck-sort-note" hidden>카드마다 선택한 효과의 가장 큰 수치 한 항목을 비교합니다. 최대 레벨·중첩을 기준으로 하며 여러 효과를 더하지 않습니다.<span hidden> 회복과 연쇄 피해는 실제 양이 아닌 1회 계수(%)를 비교합니다.</span></p>
     <ul class="deck-catalog" aria-label="검색된 카드와 잠재력"></ul></section>`;
 
   const find = selector => editor.querySelector(selector);
@@ -116,11 +129,15 @@ export function setupDeck(root, data, state, onChange) {
   const search = find('input[type=search]'), grade = find('[data-grade]'), training = find('[data-training]'), potential = find('[data-potential]');
   const reset = find('[data-reset-filters]');
   const effectFilter = find('.deck-effect-filter'), effectSummary = find('[data-effect-summary]');
+  const sort = find('[data-sort-effect]'), sortNote = find('#deck-sort-note');
   let active = state.deck.indexOf(0);
   let providerTags = [];
+  let sortTag = '';
   // Keep the gallery mounted: filtering or choosing a slot must not close effect previews.
   catalog.innerHTML = [...cards.values()].map(({card,effects}) =>
     `<li class="deck-card" tabindex="-1"><button type="button" class="deck-face" data-pick="${card.id}"><span class="deck-strip"></span>${illustration(card)}</button>${effects}</li>`).join('');
+  // Roster order (grade, then name) breaks ties and is the exact reset order.
+  const catalogRows = Array.from(catalog.children, row => ({row, entry: cards.get(Number(row.firstElementChild.dataset.pick))}));
 
   function renderDeck() {
     const count = state.deck.filter(Boolean).length;
@@ -136,7 +153,7 @@ export function setupDeck(root, data, state, onChange) {
       const {card, effects} = cards.get(id);
       return `<li class="deck-card" data-active="${active === i}"><button type="button" class="deck-face" data-replace="${i}" aria-label="${i + 1}번 칸: ${esc(card.name)} (${esc(card.owner)}) 교체"><span class="deck-strip"><b>${i + 1}번 칸</b><span>교체</span></span>${illustration(card)}</button>${effects}<button type="button" class="deck-remove" data-remove="${i}" aria-label="${i + 1}번 칸의 ${esc(card.name)} 빼기">이 칸 비우기</button></li>`;
     }).join('');
-    if (providerTags.length) markProviders(held, providerTags);
+    if (providerTags.length) markProviders(held, providerTags, sortTag, data.skills);
   }
 
   function occupiedElsewhere(card) {
@@ -148,8 +165,8 @@ export function setupDeck(root, data, state, onChange) {
     const current = cards.get(state.deck[active])?.card;
     target.textContent = full ? '카드 전체 목록 · 교체할 칸을 선택하세요' : current ? `${active + 1}번 칸 ‘${current.name}’ 교체` : `${active + 1}번 칸에 넣을 카드`;
     find('[data-cancel]').hidden = !current;
-    for (const li of catalog.children) {
-      const button = li.firstElementChild, {card} = cards.get(Number(button.dataset.pick));
+    for (const {row,entry:{card}} of catalogRows) {
+      const button = row.firstElementChild;
       const other = occupiedElsewhere(card), same = card.id === current?.id;
       const action = same ? '현재 편성' : other !== -1 ? `${other + 1}번 칸에 같은 인물 편성됨` : full ? '교체할 칸 선택 필요' : `${active + 1}번 칸에 ${current ? '교체' : '편성'}`;
       button.disabled = full || same || other !== -1;
@@ -170,23 +187,41 @@ export function setupDeck(root, data, state, onChange) {
     onChange();
   }
 
+  function updateSortOptions(tags) {
+    const previous = sort.value, keepDefault = !previous && providerTags.length > 0;
+    sort.replaceChildren(new Option('기본 순서 (등급·이름)', ''), ...tags.map(tag =>
+      new Option(`${effectAliases.get(tag) || tag} 높은 순`, tag)));
+    sort.value = tags.includes(previous) || keepDefault ? previous : tags[0] || '';
+    sort.parentElement.hidden = !tags.length;
+  }
+
   function filter() {
     const words = search.value.trim().split(/\s+/).filter(Boolean).map(fold);
     const rarity = grade.value, stat = training.value, skill = potential.value === '' ? null : Number(potential.value);
     const selected = [...effectFilter.querySelectorAll('input:checked')].map(input => input.value);
     const explain = selected.length ? selected : effectsInQuery(words, queryNames, maxEffectWords);
-    if (explain.length !== providerTags.length || explain.some((tag, i) => tag !== providerTags[i])) {
+    const changed = explain.length !== providerTags.length || explain.some((tag, i) => tag !== providerTags[i]);
+    if (changed) updateSortOptions(explain);
+    const order = sort.value;
+    if (changed || order !== sortTag) {
       providerTags = explain;
-      markProviders(catalog, explain);
-      markProviders(held, explain);
+      markProviders(catalog, explain, order, data.skills);
+      markProviders(held, explain, order, data.skills);
+    }
+    if (order !== sortTag) {
+      sortTag = order;
+      const rows = order ? catalogRows.slice().sort((a,b) =>
+        highestFirst(a.entry.peaks.get(order) ?? -Infinity, b.entry.peaks.get(order) ?? -Infinity)) : catalogRows;
+      placeRows(catalog, rows);
+      sortNote.hidden = !order;
+      sortNote.firstElementChild.hidden = order !== '생명력 회복' && order !== '연쇄 피해';
     }
     let count = 0;
-    for (const li of catalog.children) {
-      const {card, ids, tags, terms} = cards.get(Number(li.firstElementChild.dataset.pick));
+    for (const {row,entry:{card,ids,peaks,terms}} of catalogRows) {
       const visible = (!rarity || card.grade === rarity) && (!stat || card.stat === stat)
         && (skill === null || (skill === 0 ? !ids.size : ids.has(skill)))
-        && selected.every(tag => tags.has(tag)) && words.every(w => terms.includes(w));
-      li.hidden = !visible;
+        && selected.every(tag => peaks.has(tag)) && words.every(w => terms.includes(w));
+      row.hidden = !visible;
       if (visible) count++;
     }
     find('[data-results]').textContent = !count ? '조건에 맞는 카드가 없습니다. 검색어나 필터를 바꿔 보세요.'
@@ -195,7 +230,7 @@ export function setupDeck(root, data, state, onChange) {
     reset.disabled = !search.value && !rarity && !stat && skill === null && !selected.length;
   }
   search.addEventListener('input', filter);
-  for (const select of [grade,training,potential]) select.addEventListener('change',filter);
+  for (const select of [grade,training,potential,sort]) select.addEventListener('change',filter);
   effectFilter.addEventListener('change', filter);
   reset.addEventListener('click',() => {
     search.value = grade.value = training.value = potential.value = '';
