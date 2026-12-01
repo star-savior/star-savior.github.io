@@ -1,18 +1,10 @@
-"""Rebuild the static Korean guide from characters/{catalog,tactics}.json: python tools/build_guide.py."""
+"""Render characters/{catalog,tactics}.json with related cards from arcana/catalog.json."""
 from collections import defaultdict
-from html import escape
 from pathlib import Path
 import json
+from guide_layout import document, esc, form_options, prose
 
 ROOT = Path(__file__).resolve().parents[1] / 'characters'
-
-
-def esc(text):
-    return escape(str(text), quote=True)
-
-
-def prose(text):
-    return '<br>'.join(esc(line) for line in text.splitlines())
 
 
 def image(group, stem, size, *, eager=False):
@@ -21,28 +13,9 @@ def image(group, stem, size, *, eager=False):
             f' alt=""{loading} decoding="async">')
 
 
-def document(title, description, content, catalog, *, script=False):
-    js = '<script src="roster.js" defer></script>' if script else ''
-    return f'''<!doctype html>
-<html lang="ko"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#122238"><meta name="description" content="{esc(description)}">
-<title>{esc(title)} | 스타세이비어</title><link rel="icon" href="../mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../site.css"><link rel="stylesheet" href="guide.css">{js}
-</head><body class="guide"><a class="skip" href="#main">본문으로 건너뛰기</a>
-<header class="mast" id="top"><div class="wrap mast-inner"><a class="brand" href="../"><img src="../mark.svg" width="36" height="36" alt="">스타 세이비어</a><nav aria-label="사이트 메뉴"><a href="../">여정 서포트</a><a href="./" aria-current="{'page' if script else 'location'}">구원자 도감</a></nav></div></header>
-<main id="main">{content}</main>
-<footer><div class="wrap guide-footer"><div><b>스타세이비어 비공식 팬 도감</b><p>한국어 게임 자료 {esc(catalog['date'])} · 빌드 {esc(catalog['build'])}. 게임 이미지와 명칭의 권리는 각 권리자에게 있습니다.</p></div><a href="https://starsavior.com/kr/guidelines">2차 창작 가이드라인</a><a href="#top">처음으로</a></div></footer></body></html>
-'''
-
-
 def tags(u):
     return (f'<ul class="identity-tags" aria-label="구원자 정보"><li>{esc(u["rarity"])}</li>'
             f'<li>{esc(u["element"])} 속성</li><li>{esc(u["role"])}</li></ul>')
-
-
-def form_options(items, label):
-    return f'<option value="">모든 {label}</option>' + ''.join(f'<option>{esc(v)}</option>' for v in sorted(items))
 
 
 def unit_skills(u):
@@ -66,14 +39,14 @@ def roster(catalog, tactics, units):
     editions = [u for u in units if u['name'] == '아세라']
     comparison = ''.join(f'<a href="{u["id"]}.html">{image("portraits", u["id"], 54, eager=True)}<span><small>{esc(u["element"])} 속성</small><b>{esc(u["title"])}</b></span></a>' for u in editions)
     spotlight = (f'<aside class="edition-sample" aria-label="아세라 버전 비교"><p>아세라 <span>/</span> 같은 이름, 다른 스킬</p><div>{comparison}</div></aside>' if len(editions) > 1 else '')
-    roles = form_options({u['role'] for u in units}, '직업')
-    elements = form_options({u['element'] for u in units}, '속성')
+    roles = form_options(sorted({u['role'] for u in units}), '직업')
+    elements = form_options(sorted({u['element'] for u in units}), '속성')
     count = len(units)
     body = f'''<section class="atlas-head"><div class="wrap roster-hero"><div><p class="folio">전투 자료실 <span>/</span> 구원자 편</p><h1>구원자 도감</h1><p class="atlas-lead">누구의 스킬을 살펴볼까요? 초상화를 고르면 발동 조건과 전투에서의 쓰임을 함께 볼 수 있습니다.</p></div>{spotlight}</div></section>
 <section class="wrap roster-body" aria-labelledby="list-title"><div class="section-line"><h2 id="list-title">구원자 목록</h2><p id="count" role="status" aria-live="polite">전체 {count}종</p></div>
 <form id="filters" role="search" aria-label="구원자 찾기" hidden><label class="search-box">이름·칭호·스킬·효과<input type="search" id="query" placeholder="예: 아세라, 장막 베기, 보호막" autocomplete="off"></label><label>직업<select id="role">{roles}</select></label><label>속성<select id="element">{elements}</select></label><button type="reset">초기화</button></form>
 <ul class="roster-grid" id="roster">{''.join(cards)}</ul><p id="empty" hidden>일치하는 구원자가 없습니다. 다른 이름을 입력하거나 검색 조건을 초기화해 주세요.</p></section>'''
-    return document('구원자 도감', '스타세이비어 구원자와 별도 버전의 전투 스킬, 노바 버스트, 발동 조건을 비교하는 한국어 도감.', body, catalog, script=True)
+    return document('characters', '구원자 도감', '스타세이비어 구원자와 별도 버전의 전투 스킬, 노바 버스트, 발동 조건을 비교하는 한국어 도감.', body, catalog, listing=True)
 
 
 def growth(skill):
@@ -116,7 +89,7 @@ def skill_section(skills, prefix):
     return '\n'.join(items)
 
 
-def detail(u, guide, catalog, editions):
+def detail(u, guide, catalog, editions, cards):
     uid, display = u['id'], esc(u['displayName'])
     relatives = [v for v in editions if v['id'] != uid]
     related = ''
@@ -156,15 +129,25 @@ def detail(u, guide, catalog, editions):
     if effects:
         sections.append(('effects', '관련 효과'))
         extra.append(f'<section class="guide-section" id="effects"><p class="folio dark">용어 <span>/</span> 상태</p><h2>관련 효과</h2><dl class="effect-list">{"".join(effects)}</dl></section>')
+    if cards:
+        sections.append(('arcana', '관련 아르카나'))
+        links = ''.join(f'<li><a href="../arcana/{c["id"]}.html"><img src="../arcana/art/thumbs/{c["id"]}.webp" width="96" height="53" loading="lazy" alt=""><span><small>{esc(c["grade"])} · {esc(c["stat"])}</small><b>{esc(c["name"])}</b></span></a></li>' for c in cards)
+        extra.append(f'<section class="guide-section" id="arcana"><p class="folio dark">여정 <span>/</span> 카드</p><h2>관련 아르카나</h2><p class="section-hint">이 구원자와 같은 인물 분류에 속하는 카드입니다. 카드마다 훈련 효과와 이벤트가 다릅니다.</p><ul class="card-relations">{links}</ul></section>')
     toc = ''.join(f'<a href="#{ref}">{label}</a>' for ref, label in sections)
     body = f'{head}<div class="wrap entry-grid"><nav class="contents" aria-label="이 구원자의 목차"><b>이 페이지에서</b>{toc}</nav><div class="entry-body">{mechanics}{skills}{"".join(extra)}<a class="return" href="./">← 구원자 목록으로</a></div></div>'
     title = f'{u["displayName"]} 스킬·기믹'
-    return document(title, guide['title'], body, catalog)
+    return document('characters', title, guide['title'], body, catalog)
 
 
 def main():
     catalog = json.loads((ROOT / 'catalog.json').read_bytes())
     tactics = json.loads((ROOT / 'tactics.json').read_bytes())
+    arcana = json.loads((ROOT.parent / 'arcana' / 'catalog.json').read_bytes())
+    if catalog['build'] != arcana['build']:
+        raise ValueError('Character and Arcana editions must come from the same release')
+    by_category = defaultdict(list)
+    for card in sorted(arcana['cards'], key=lambda c: (-c['id'], c['name'])):
+        by_category[card['categoryId']].append(card)
     units = sorted(catalog['units'], key=lambda u: (u['name'], u['id']))
     ids = {str(u['id']) for u in units}
     if ids != tactics.keys() or len(ids) != len(units):
@@ -174,7 +157,8 @@ def main():
         by_name[u['name']].append(u)
     for u in units:
         uid = u['id']
-        (ROOT / f'{uid}.html').write_text(detail(u, tactics[str(uid)], catalog, by_name[u['name']]), encoding='utf-8', newline='\n')
+        page = detail(u, tactics[str(uid)], catalog, by_name[u['name']], by_category[u['categoryId']])
+        (ROOT / f'{uid}.html').write_text(page, encoding='utf-8', newline='\n')
     (ROOT / 'index.html').write_text(roster(catalog, tactics, units), encoding='utf-8', newline='\n')
     print(f'Built roster and {len(units)} static character pages for {catalog["build"]}')
 

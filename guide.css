@@ -104,6 +104,12 @@
 .guide-footer div { flex: 1 1 24rem; }
 .guide-footer b { color: var(--snow); }
 @media (max-width: 65rem) { .roster-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.card-relations { display: flex; flex-wrap: wrap; list-style: none; padding: 0; gap: .5rem .9rem; margin-top: .8rem; }
+.card-relations a { display: flex; align-items: center; min-height: 44px; gap: .6rem; padding: .3rem .6rem .3rem .3rem; background: #fff; border: 1px solid var(--line); text-decoration: none; }
+.card-relations a:hover b { text-decoration: underline; }
+.card-relations img { display: block; width: 5.2rem; height: auto; }
+.card-relations b, .card-relations small { display: block; }
+.card-relations small { color: var(--muted); font-size: .78rem; }
 @media (max-width: 52rem) {
   .roster-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .entry-grid { grid-template-columns: 1fr; gap: 1.8rem; }

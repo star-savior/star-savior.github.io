@@ -76,7 +76,7 @@ def load_rows(path):
 
 def snapshot_digest(tables):
     digest = sha256()
-    for name in sorted(TABLES):
+    for name in sorted(tables):
         digest.update(name.encode('ascii') + b'\0')
         digest.update(json.dumps(tables[name], ensure_ascii=False, sort_keys=True,
                                  separators=(',', ':'), allow_nan=False).encode('utf-8'))
@@ -374,7 +374,7 @@ class CombatCatalog:
             name = re.fullmatch(r'\[' + re.escape(title) + r' : ([^\]]+)\]의 인연', bond)[1]
         else:
             name = self.t(u['m_UnitNameString'])
-        out = {'id': uid, 'name': name, 'title': title,
+        out = {'id': uid, 'name': name, 'title': title, 'categoryId': u['CharacterCategoryNum'],
                'displayName': name if u['CharacterCategoryNum'] == uid else f'{title} {name}',
                'role': self.t(u['m_NKM_UNIT_ROLE_TYPE']), 'element': self.t(u['NKM_UNIT_ADJUST_TYPE']),
                'rarity': u['UnitGrade']}

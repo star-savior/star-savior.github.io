@@ -1,0 +1,79 @@
+.arcana .atlas-head { background: radial-gradient(ellipse at 72% 50%, #374c56, #1e3542 48%, #142633); border-color: #b69c70; }
+.arcana .folio, .arcana .back { color: #e6c99b; }
+.arcana .folio.dark { color: var(--teal); }
+.card-sample { border-block: 1px solid #7c8988; padding-block: .6rem .95rem; }
+.card-sample > p { color: #ead3b1; font-size: .88rem; font-weight: 700; }
+.card-sample > div { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .85rem; margin-top: .6rem; }
+.card-sample a, .shelf-card { text-decoration: none; }
+.card-sample img { display: block; width: 100%; height: auto; border: 1px solid #788c93; }
+.card-sample small, .card-sample b { display: block; }
+.card-sample small { margin-top: .35rem; color: var(--mist); font-size: .77rem; }
+.card-sample b { line-height: 1.4; }
+.card-sample a:hover b, .shelf-card:hover strong { text-decoration: underline; }
+.card-shelf { gap: clamp(.55rem, 1.6vw, 1.1rem); }
+.shelf-card { display: flex; flex-direction: column; height: 100%; background: #fff; border: 1px solid var(--line); border-radius: .22rem; overflow: hidden; }
+.shelf-card:hover { border-color: #597e82; background: #f8fbfa; }
+.shelf-card > img { display: block; width: 100%; height: auto; aspect-ratio: 20 / 11; background: #d8e1e1; }
+.shelf-copy { display: grid; align-content: start; gap: .12rem; padding: .6rem .74rem .78rem; }
+.shelf-copy .overline, .shelf-copy small { font-size: .81rem; }
+.shelf-copy .overline span { color: #7e918e; margin-inline: .14rem; }
+.shelf-copy strong { font-size: 1.09rem; line-height: 1.4; letter-spacing: -.035em; }
+.shelf-copy small, .event-context, .route-condition, .event-route > small, .learner { color: var(--muted); }
+.arcana .entry-head h1 { font-size: clamp(2rem, 3.9vw, 3.65rem); }
+.arcana .headline { font-size: 1rem; line-height: 1.72; max-width: 38rem; }
+.arcana .entry-body .first-section { margin-top: 0; }
+.caps { color: var(--muted); font-size: .87rem; margin: .65rem 0 .8rem; }
+.caps span { color: var(--ink); margin-inline-start: .35rem; }
+.level-control { display: flex; gap: .65rem; flex-wrap: wrap; align-items: center; border-block: 1px solid #bccac7; padding: .7rem .8rem; background: #e8eeeb; }
+.level-control label { font-weight: 700; }
+.level-control select { min-height: 44px; padding: .3rem .65rem; color: var(--ink); border: 1px solid #899d9b; border-radius: .2rem; background: #fff; font: inherit; }
+.level-control output { margin-left: auto; font-size: .84rem; color: #465c60; }
+.card-effects { display: grid; gap: .65rem; margin: .8rem 0; }
+.card-effect { border: 1px solid var(--line); border-left: 3px solid #72999a; background: #fff; padding: .85rem 1rem; }
+.card-effect.unique { border-left-color: #a07b3c; background: #fbf7ee; }
+.card-effect header { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: .4rem .65rem; }
+.effect-kicker, .learner, .pp, .event-context { font-size: .84rem; }
+.effect-kicker { font-weight: 700; color: var(--teal); }
+.unique .effect-kicker { color: #795b2e; }
+.effect-kicker span { color: var(--muted); font-weight: 500; }
+.card-effect h3, .linked-event h3, .learned h3, .related-title { font-size: clamp(1.16rem, 2vw, 1.46rem); line-height: 1.45; }
+.card-effect > p { margin-top: .48rem; }
+.current-value { display: inline-block; font-size: .88rem; font-variant-numeric: tabular-nums; color: #124e52; background: #e6f0ec; padding: .18rem .5rem; border-radius: .12rem; }
+.locked .current-value { color: #575e63; background: #eceeed; }
+.affinity { border-left: 2px solid #b99c62; padding-left: .6rem; font-size: .91rem; }
+.effect-steps { display: grid; grid-template-columns: repeat(auto-fit,minmax(6rem,1fr)); gap: 1px; padding: 0 .6rem .6rem; }
+.effect-steps > div { display: flex; align-items: baseline; justify-content: space-between; gap: .25rem; padding: .25rem .45rem; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.effect-steps dt { color: var(--muted); font-size: .79rem; }
+.effect-steps dd { font-size: .88rem; font-weight: 700; }
+.training-key { margin-top: .75rem; }
+.linked-event { padding-block: 1.25rem; border-top: 1px solid var(--line); scroll-margin-top: 1rem; }
+.linked-event:first-of-type { margin-top: .85rem; }
+.event-context { margin: .22rem 0 .55rem; }
+.event-context a, .route-rewards a, .learner a { color: var(--teal); }
+.event-route { padding: .72rem .85rem; background: #fff; border: 1px solid var(--line); }
+.event-route + .event-route { margin-top: .45rem; }
+.event-route h4 { margin: 0 0 .4rem; font-size: 1.04rem; }
+.event-route > small { display: block; margin-bottom: .42rem; }
+.route-condition { font-size: .86rem; margin-block: .25rem .45rem; }
+.route-result { display: grid; grid-template-columns: 2.6rem minmax(0,1fr); align-items: baseline; gap: .4rem; }
+.route-result + .route-result { margin-top: .45rem; padding-top: .4rem; border-top: 1px dashed #b7c6c5; }
+.route-result > b { color: var(--teal); font-size: .88rem; }
+.route-result.fail > b, .route-rewards .loss { color: #86392c; }
+.route-rewards { display: flex; flex-wrap: wrap; gap: .25rem .85rem; list-style: none; margin: 0; padding: 0; }
+.route-rewards li { font-size: .94rem; }
+.reward-kind, .route-rewards small { font-size: .76rem; color: var(--muted); }
+.route-rewards .amount { color: #205b50; }
+.learned { border-top: 1px solid var(--line); padding: .9rem 0; margin-top: .7rem; scroll-margin-top: 1rem; }
+.pp { color: var(--teal); font-weight: 700; margin: .4rem 0 .15rem; }
+.expert > p, .tier-scroll { margin: 0 .85rem .85rem; }
+.tier-scroll { overflow-x: auto; }
+.tier-scroll table { width: 100%; border-collapse: collapse; font-size: .88rem; font-variant-numeric: tabular-nums; }
+.tier-scroll :is(th, td) { padding: .45rem .5rem; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.tier-scroll th:first-child { text-align: left; white-space: normal; min-width: 6rem; }
+.tier-scroll th small { display: block; color: var(--teal); }
+.related-title { margin: 1rem 0 .3rem; }
+.hero-relations { display: flex; flex-wrap: wrap; gap: .4rem .9rem; }
+.hero-relations a { display: inline-flex; align-items: center; gap: .35rem; min-height: 44px; color: var(--teal); }
+.hero-relations img { border-radius: .2rem; }
+@media (max-width: 43rem) { .card-sample { max-width: 30rem; } .card-sample img { max-height: 6.5rem; object-fit: cover; } }
+@media (max-width: 29rem) { .shelf-copy { padding: .48rem; } .shelf-copy strong { font-size: .97rem; } .level-control output { width: 100%; } .card-effect { padding: .65rem; } .event-route { padding: .6rem; } }
