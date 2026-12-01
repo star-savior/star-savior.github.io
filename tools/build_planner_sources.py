@@ -12,8 +12,10 @@ remain in arcana/events.json and are never duplicated here.
 
 An event id names a group, not one hero or one outcome. A released BindUnit=0
 fallback and an edition-specific row can have the same result. Keep one shared
-copy and list exact boundEventIds (edition IDs, never CharacterCategoryNum).
+copy and record its exact bound editions, never a whole CharacterCategoryNum.
 A differing override, if present, replaces the shared event of the same id.
+`variantIds` are other source event IDs of this opportunity, not extra grants.
+Merged hunt outcomes contain only rewards and quantities common to their tiers.
 `exclusive` names alternatives, not consequences that may be accumulated;
 `difficulties: null` requires an observed/hypothetical route, not all tiers.
 `amount` is the source reward quantity, not a learned level, discount percent or
@@ -38,9 +40,10 @@ JOURNEY_TOWN_GROUP_TEMPLET JOURNEY_TOWN_TEMPLET BATTLE_TEMPLET_JOURNEY JOURNEY_N
 SE_POTENTIAL_TEMPLET RESONANCE_TEMPLET STAT_POTENTIAL_TEMPLET SCENARIO_POTEN_TEMPLET
 CUTSCENE_TEMPLET JOURNEY_BUFF_TEMPLET JOURNEY_ITEM_TEMPLET_1 JOURNEY_ITEM_TEMPLET_2
 REWARD_TYPE_TEMPLET JOURNEY_EVENT_TEMPLET JOURNEY_REWARD_TEMPLET UNIT_TEMPLET_BASE1'''.split()
-# Public non-request prompts reviewed in both installed forms. Group 110 and
-# 15011/25011/35011 have no installed scenario->event link. The strictly
-# checked thresholds distinguish the attack rows, not their scenario ownership.
+# The battle-name key, its Korean label and the request's own battle difficulty
+# must agree on its tier. These are not the difficulty of the Journey scenario.
+HUNT_TIERS = {'1': ('EASY', 'Ⅰ'), '2': ('NORMAL', 'Ⅱ'), '3': ('HARD', 'Ⅲ')}
+# Group 110 and the three ambush reward tables have no scenario->event link.
 ENDING = 110
 AMBUSH = {15011, 25011, 35011}
 MERCHANT = 16191
@@ -98,22 +101,120 @@ def victory_routes(tables, events, localize):
     requests = grouped(production(tables['JOURNEY_REQUEST_GROUP_TEMPLET']), 'RequestGroupId')
     battles = {True: indexed(production(tables['BATTLE_TEMPLET_JOURNEY']), 'BattleID'),
                False: indexed(production(tables['JOURNEY_NONBATTLE_TEMPLET']), 'BattleID')}
-    found = defaultdict(set)
+    boards = defaultdict(dict)
     for scenario in scenarios:
         for turn in public_turns(turns[scenario['TurnGroupId']], towns, town_groups):
             if turn['BattleOpenType'] != 'OPEN':
                 continue
             for req in requests[turn['BattleGroupId']]:
                 battle = battles[req['IsBattle']][req['BattleId']]
-                if (eid := battle.get('AfterBattleWinEventId1')) in events:
-                    found[eid].add((scenario['ScenarioId'], turn['TurnNum'], localize(battle['BattleName'])))
-    result = {}
-    for eid, rows in found.items():
-        (scenario, turn), = {(s, t) for s, t, _ in rows}
-        requests_ko = ' / '.join(sorted({label for _, _, label in rows}))
-        result[eid] = {'difficulties': [scenario], 'turn': turn, 'exclusive': f'request-{scenario}-{turn}',
-                       'source': f'{turn}턴 · {requests_ko} 승리'}
-    return result
+                eid = battle.get('AfterBattleWinEventId1')
+                if eid not in events:
+                    continue
+                family, _, tier = battle['BattleName'].rpartition('_')
+                request, _, numeral = localize(battle['BattleName']).rpartition(' 의뢰 ')
+                if (not req['IsBattle'] or not family.endswith('_RAID_REQUEST') or not request or
+                        HUNT_TIERS.get(tier) != (battle.get('Difficulty'), numeral)):
+                    raise ValueError(f'Unreviewed playable request: {battle["BattleName"]}')
+                slot = (scenario['ScenarioId'], turn['TurnNum'], turn['BattleGroupId'], family, request)
+                link = (req['BattleId'], eid)
+                if boards[slot].setdefault(tier, link) != link:
+                    raise ValueError(f'A request tier has conflicting battles: {slot}/{tier}')
+    routes, slots = {}, []
+    for (scenario, turn, board, family, request), tiers in boards.items():
+        eids = sorted({eid for _, eid in tiers.values()})
+        if tiers.keys() != HUNT_TIERS.keys() or any(eid in routes for eid in eids):
+            raise ValueError(f'Incomplete or ambiguous hunt opportunity: {scenario}/{turn}/{board}/{family}')
+        slots.append(eids)
+        for eid in eids:
+            routes[eid] = {'difficulties': [scenario], 'turn': turn, 'request': request,
+                           'exclusive': f'request-{scenario}-{turn}', 'source': f'{turn}턴 · {request} 승리'}
+    return routes, slots
+
+
+def hunt_signature(eid, editions, rows):
+    """Only pool-free potential offers on a single unconditional win are interchangeable."""
+    signature = []
+    for uid, event in sorted(editions.items()):
+        if event['mode'] != 'automatic' or event.get('menus') or len(event['outcomes']) != 1:
+            return eid
+        win, = event['outcomes']
+        if win.keys() != {'anchor', 'success'} or win['anchor'] != 1:
+            return eid
+        rewards = win['success']
+        pids = tuple(sorted(r['id'] for r in rewards if r['kind'] == 'potential'))
+        if not pids or any(c['kind'] == 'potential' for r in rewards for c in r.get('candidates', ())):
+            return eid
+        signature.append((uid, rows[eid, uid]['Cutscene'], pids))
+    return tuple(signature)
+
+
+def hunt_event(variants):
+    first = variants[0]
+    event = {**first, 'variantIds': [v['id'] for v in variants[1:]]}
+    if len(variants) == 1:
+        return event
+    tiers = []
+    for variant in variants:
+        rewards = variant['outcomes'][0]['success']
+        by_id = {(r['kind'], r.get('id', r.get('groupId', r['name']))): r for r in rewards}
+        if len(by_id) != len(rewards):
+            raise ValueError(f'A hunt has repeated reward identities: {variant["id"]}')
+        tiers.append(by_id)
+    shared = []
+    for key, reward in tiers[0].items():
+        versions = [t[key] for t in tiers if key in t]
+        if len(versions) != len(tiers):
+            continue  # e.g. a different medal item at each tier, not a guaranteed prize
+        if any(v != reward for v in versions):
+            reward = {k: v for k, v in reward.items() if k != 'amount'}
+            if any({k: v for k, v in row.items() if k != 'amount'} != reward for row in versions):
+                raise ValueError(f'Inconsistent definition of hunt reward {key}')
+        shared.append(reward)
+    event['outcomes'] = [{'anchor': 1, 'success': shared}]
+    return event
+
+
+def merge_hunts(slots, editions, rows):
+    for slot in slots:
+        compatible = defaultdict(list)
+        for eid in slot:  # sorted source IDs of this physical request board and tier family
+            compatible[hunt_signature(eid, editions[eid], rows)].append(eid)
+        for ids in compatible.values():
+            first = ids[0]
+            editions[first] = {uid: hunt_event([editions[eid][uid] for eid in ids]) for uid in editions[first]}
+            for alias in ids[1:]:
+                del editions[alias]
+
+
+def ambush_event(editions, rows):
+    ids = sorted(AMBUSH)
+    first = ids[0]
+    common, thresholds = None, []
+    for eid in ids:
+        raw = rows[eid, 0]
+        if editions[eid].keys() != {0} or raw['Cutscene'] != rows[first, 0]['Cutscene']:
+            raise ValueError('The ambush alternatives no longer share one unbound scene')
+        event = editions[eid][0]
+        evade, defend, escape = event['outcomes']
+        check = raw['RewardAnchorData'][1]
+        threshold = check.get('RewardRequestCount')
+        if (event['mode'] != 'choice' or (check.get('RequestType'), check.get('RewardRequest')) != ('RR_STAT', 'JST_ENDURANCE')
+                or defend['anchor'] != 2 or defend.get('conditions') != [f'인내 {threshold} 이상 필요']
+                or escape != {'anchor': 3, 'unresolved': True, 'success': []}):
+            raise ValueError(f'Unreviewed ambush defense or escape anchor: {eid}')
+        thresholds.append(threshold)
+        # Compare the physical menu, all rewards, other conditions and unknown anchors.
+        # Only the installed endurance threshold is allowed to vary.
+        merged = {**event, 'id': first, 'outcomes': [evade, {k: v for k, v in defend.items() if k != 'conditions'}, escape]}
+        if common is not None and common != merged:
+            raise ValueError('Ambush alternatives disagree beyond their defense thresholds')
+        common = merged
+    if sorted(thresholds) != [125, 150, 175]:
+        raise ValueError('Unreviewed ambush defense threshold alternatives')
+    levels = ' / '.join(map(str, sorted(thresholds)))
+    common['outcomes'][1]['conditions'] = [f'경로별 인내 요구치: {levels} 중 하나 (해당 수치 이상 필요)']
+    return {**common, 'variantIds': ids[1:]}
 
 
 def button_route(cuts, outcomes):
@@ -316,7 +417,7 @@ def build(tables, lookup, scripts, card_catalog):
             raise ValueError(f'Duplicate or unreviewed edition-specific variant {eid}/{uid}')
         rows[eid, uid], previews[eid, uid] = row, preview
     groups = {eid for eid, _ in rows}
-    routes = victory_routes(tables, groups, localize)
+    routes, hunt_slots = victory_routes(tables, groups, localize)
     cuts = {scenes[row['Cutscene']]['CutsceneFile'] for row in rows.values()}
     if not any('_TUTO_' in file for file in cuts) or '_TUTO_' not in scenes[rows[TUTORIAL, 0]['Cutscene']]['CutsceneFile']:
         raise ValueError('Tutorial exclusion not supported by the installed scene')
@@ -343,18 +444,29 @@ def build(tables, lookup, scripts, card_catalog):
     routes[MERCHANT] = {'difficulties': [3], 'source': '어려움 시나리오 대본 · 등장 조건 미확인'}
     routes[WITCH_ALTERNATE] = {'difficulties': [3], 'exclusive': WITCH_GROUP, 'source': '재료 조합표 밖의 별도 결말 · 발생 조건 미확인'}
     routes[ENDING] = {'difficulties': None, 'source': '구원자 결말 · 난이도·발생 조건 미확인'}
-    for eid in AMBUSH:
-        routes[eid] = {'difficulties': None, 'exclusive': 'ambush', 'source': '동일 대본의 대체 보상표 · 난이도 연결 미확인'}
+    editions = {eid: {} for eid in common}
+    for (eid, uid), event in details.items():
+        if eid in editions:
+            editions[eid][uid] = event
+    merge_hunts(hunt_slots, editions, rows)
+    ambush = ambush_event(editions, rows)
+    for alias in ambush['variantIds']:
+        del editions[alias]
+    editions[ambush['id']] = {0: ambush}
+    routes[ambush['id']] = {'difficulties': None, 'source': '습격 발생 조건·난이도 연결 미확인'}
     shared = []
-    for eid in sorted(common):
-        default = details.get((eid, 0))
+    for eid, owners in sorted(editions.items()):
+        route = routes[eid]
+        if 'request' in route and any(e['variantIds'] for e in owners.values()):
+            route = {**route, 'source': route['source'] + ' · 의뢰 단계별 공통 보상만 표기'}
+        default = owners.get(0)
         if default:
-            shared.append({**default, **routes[eid]})
-        for uid, hero in heroes.items():
-            if detail := details.get((eid, uid)):
-                hero['boundEventIds'].append(eid)
+            shared.append({**default, **route})
+        for uid, detail in owners.items():
+            if uid:
+                heroes[uid]['boundEventIds'].append(eid)
                 if detail != default:
-                    hero['events'].append({**detail, **routes[eid]})
+                    heroes[uid]['events'].append({**detail, **route})
     ids = {r['id'] for h in heroes.values() for r in h['resonance']} | scenario_pids
     for event in details.values():
         for outcome in event['outcomes']:

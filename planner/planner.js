@@ -142,22 +142,29 @@ async function start() {
   });
   $('planning').addEventListener('change',e => {
     const input = e.target, d = input.dataset;
-    if (d.event) {
+    if (d.fixed) {
+      const row = plan.events.get(d.fixed);
+      if (input.checked === row.defaultIncluded) state.paths.delete(row.key);
+      else state.paths.set(row.key,input.checked ? 'on' : 'off');
+    } else if (d.event) {
       const ex = plan.events.get(d.event).event.exclusive;
       if (ex) for (const row of plan.events.values()) if (row.event.exclusive === ex) state.paths.delete(row.key);
       state.paths.set(d.event,input.value);
     } else if (d.pool) { if (+input.value) state.pool.set(d.pool,+input.value); else state.pool.delete(d.pool); }
     else if (d.learn) { if (+input.value) state.learned.set(+d.learn,+input.value); else state.learned.delete(+d.learn); }
     else if (input.id === 'scenario') {
-      state.scenario = +input.value;
-      const ex = state.scenario && data.sources.scenario[state.difficulty].exclusive;
-      if (ex) for (const row of plan.events.values()) if (row.event.exclusive === ex) state.paths.delete(row.key);
+      state.scenario = Number(input.value) || 0;
+      const ex = data.sources.scenario[state.difficulty].exclusive;
+      for (const row of plan.events.values()) if (row.event.exclusive === ex) {
+        if (input.value === row.key) state.paths.set(row.key,'on');
+        else state.paths.delete(row.key);
+      }
     } else return;
     update();
   });
   $('planning').addEventListener('click',e => {
     const clear = e.target.closest('[data-forget]');
-    if (clear) { const key = clear.dataset.forget; state.paths.delete(key); update(); document.getElementById(`ev-${key}`)?.querySelector('input')?.focus({preventScroll:true}); }
+    if (clear) { const key = clear.dataset.forget; state.paths.delete(key); update(); document.getElementById(`ev-${key}`)?.querySelector('input[type=radio]')?.focus({preventScroll:true}); }
     const a = e.target.closest('a[href^="#ev-"]');
     if (a) { let n = $(a.hash.slice(1)); while (n) { if (n.tagName === 'DETAILS') n.open = true; n = n.parentElement; } }
   });

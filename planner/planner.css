@@ -62,6 +62,14 @@
 .pool label { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; min-height: 44px; }
 .text-button { min-height: 44px; background: none; border: 0; padding: .3rem 0; color: var(--teal); text-underline-offset: .2em; text-decoration: underline; }
 .common-group, .scenario { margin-block: .9rem; padding-inline: .8rem; border-left: 2px solid #9db2b6; }
+.fixed-group { margin: .9rem 0; padding-inline: .8rem; border-left: 2px solid var(--teal); }
+.fixed-group summary span { margin-left: .4rem; font-size: .85rem; color: var(--teal); font-variant-numeric: tabular-nums; }
+.fixed-group > p, .fixed-check small { color: var(--muted); font-size: .85rem; }
+.fixed-check { display: flex; align-items: center; gap: .65rem; min-height: 44px; padding: .35rem .2rem; cursor: pointer; }
+.fixed-check + .fixed-check { border-top: 1px solid var(--line); }
+.fixed-check input { margin: 0; accent-color: var(--teal); }
+.fixed-check small { display: block; }
+.fixed-name { margin-left: .35rem; color: var(--teal); }
 .scenario select { display: block; width: 100%; }
 .scenario p, .scenario label { display: block; margin-bottom: .5rem; }
 .skill-pick { margin-top: .75rem; padding: .8rem .9rem; border: 1px solid var(--line); border-left: 3px solid #b8c7c9; background: white; }
