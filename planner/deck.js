@@ -26,7 +26,7 @@ function indexCards(data) {
     const tags = new Set(skills.flatMap(s => s.effectTags));
     const words = [card.name, card.owner, card.grade, card.stat, card.id,
       ...[...tags].map(effectLabel), ...skills.flatMap(s => [s.name, ...s.levels.map(l => l.description)])];
-    index.set(card.id, {card, ids, tags, effects: potentials(skills), terms: words.map(fold).join('|')});
+    index.set(card.id, {card, ids, tags, effects: potentials(ids, data.skills), terms: words.map(fold).join('|')});
   }
   return index;
 }
@@ -35,12 +35,42 @@ function illustration(card) {
   return `<img class="deck-illustration" src="../arcana/art/cards/${card.id}.webp" width="288" height="544" loading="lazy" decoding="async" alt="${esc(card.name)} 전체 일러스트"><span class="deck-caption"><strong>${esc(card.name)}</strong><small>${esc(card.owner)} · ${esc(card.grade)} · ${esc(card.stat)} 훈련</small></span>`;
 }
 
-function potentials(skills) {
-  const items = skills.map(skill => {
+function potentials(ids, skills) {
+  const items = Array.from(ids, (id, order) => {
+    const skill = skills[id];
     const levels = skill.levels.map(l => `<div><dt>Lv.${l.level}</dt><dd>${esc(l.description)}</dd></div>`).join('');
-    return `<li><details><summary>${esc(skill.name)}</summary><p class="deck-effect-tags">효과 분류: ${esc(skill.effectTags.join(' · '))}</p><dl>${levels}</dl></details></li>`;
+    return `<li data-skill="${id}" data-order="${order}"><details><summary><span>${esc(skill.name)}<small class="deck-provider"></small></span></summary><p class="deck-effect-tags">효과 분류: ${esc(skill.effectTags.join(' · '))}</p><dl>${levels}</dl></details></li>`;
   }).join('');
   return `<div class="deck-potentials"><b>잠재력 후보</b>${items ? `<ul>${items}</ul>` : '<p>없음</p>'}</div>`;
+}
+
+// Match whole effect names or aliases in a free-text query. Prefer the longest
+// name: "치명타 피해 저항" is not the outgoing "치명타 피해" effect.
+function effectsInQuery(words, names, maxWords) {
+  const tags = new Set();
+  for (let i = 0; i < words.length; i++) {
+    for (let end = Math.min(words.length, i + maxWords); end > i; end--) {
+      const tag = names.get(words.slice(i, end).join(''));
+      if (tag) { tags.add(tag); i = end - 1; break; }
+    }
+  }
+  return [...tags];
+}
+
+function markProviders(scope, skills, tags) {
+  for (const list of scope.querySelectorAll('.deck-potentials ul')) {
+    const rows = Array.from(list.children, row => {
+      const effects = skills[row.dataset.skill].effectTags;
+      const label = tags.filter(tag => effects.includes(tag)).join(' · ');
+      const hint = row.querySelector('.deck-provider');
+      if (hint.textContent !== label) hint.textContent = label;
+      return {row, rank: Number(row.dataset.order) + (label ? 0 : list.childElementCount)};
+    });
+    // Move the existing disclosures: an open level description stays open.
+    rows.sort((a,b) => a.rank - b.rank).forEach(({row}, i) => {
+      if (row !== list.children[i]) list.insertBefore(row, list.children[i]);
+    });
+  }
 }
 
 export function setupDeck(root, data, state, onChange) {
@@ -54,6 +84,9 @@ export function setupDeck(root, data, state, onChange) {
   const skillOptions = [...offered].sort((a,b) => data.skills[a].name.localeCompare(data.skills[b].name,'ko'))
     .map(id => `<option value="${id}">${esc(data.skills[id].name)}</option>`).join('');
   const available = new Set([...offered].flatMap(id => data.skills[id].effectTags));
+  const queryNames = new Map([...available].map(tag => [fold(tag), tag]));
+  for (const [tag, short] of effectAliases) if (available.has(tag)) queryNames.set(fold(short), tag);
+  const maxEffectWords = Math.max(1, ...[...available].map(tag => tag.split(' ').length));
   const common = [...effectAliases.keys()].filter(tag => available.has(tag));
   const others = [...available].filter(tag => !effectAliases.has(tag)).sort((a,b) => a.localeCompare(b,'ko'));
   const effectOptions = [...common, ...others].map(tag =>
@@ -69,7 +102,7 @@ export function setupDeck(root, data, state, onChange) {
     <label>훈련<select data-training><option value="">모든 훈련</option>${['힘','체력','인내','집중','보호'].map(s => `<option>${s}</option>`).join('')}</select></label>
     <label>잠재력 이름<select data-potential><option value="">모든 잠재력</option><option value="0">잠재력 없음</option>${skillOptions}</select></label></div>
     <details class="deck-effect-filter"><summary>잠재력 효과 <span data-effect-summary></span></summary>
-    <fieldset><legend>고른 효과가 모두 잠재력 후보에 있는 카드만 표시합니다. 전투 중 조건부로 발동하는 효과도 포함합니다.</legend>
+    <fieldset><legend>고른 효과가 모두 후보에 있는 카드만 표시합니다. 카드 아래에는 해당 효과를 주는 잠재력이 먼저 나옵니다. 조건부 효과도 포함합니다.</legend>
     <div class="deck-effect-options">${effectOptions}</div></fieldset></details>
     <div class="deck-results"><p role="status" data-results></p><button type="button" data-reset-filters>필터 초기화</button></div>
     <ul class="deck-catalog" aria-label="검색된 카드와 잠재력"></ul></section>`;
@@ -81,6 +114,7 @@ export function setupDeck(root, data, state, onChange) {
   const reset = find('[data-reset-filters]');
   const effectFilter = find('.deck-effect-filter'), effectSummary = find('[data-effect-summary]');
   let active = state.deck.indexOf(0);
+  let providerTags = [];
   // Keep the gallery mounted: filtering or choosing a slot must not close effect previews.
   catalog.innerHTML = [...cards.values()].map(({card,effects}) =>
     `<li class="deck-card" tabindex="-1"><button type="button" class="deck-face" data-pick="${card.id}"><span class="deck-strip"></span>${illustration(card)}</button>${effects}</li>`).join('');
@@ -99,6 +133,7 @@ export function setupDeck(root, data, state, onChange) {
       const {card, effects} = cards.get(id);
       return `<li class="deck-card" data-active="${active === i}"><button type="button" class="deck-face" data-replace="${i}" aria-label="${i + 1}번 칸: ${esc(card.name)} (${esc(card.owner)}) 교체"><span class="deck-strip"><b>${i + 1}번 칸</b><span>교체</span></span>${illustration(card)}</button>${effects}<button type="button" class="deck-remove" data-remove="${i}" aria-label="${i + 1}번 칸의 ${esc(card.name)} 빼기">이 칸 비우기</button></li>`;
     }).join('');
+    if (providerTags.length) markProviders(held, data.skills, providerTags);
   }
 
   function occupiedElsewhere(card) {
@@ -136,6 +171,12 @@ export function setupDeck(root, data, state, onChange) {
     const words = search.value.trim().split(/\s+/).filter(Boolean).map(fold);
     const rarity = grade.value, stat = training.value, skill = potential.value === '' ? null : Number(potential.value);
     const selected = [...effectFilter.querySelectorAll('input:checked')].map(input => input.value);
+    const explain = selected.length ? selected : effectsInQuery(words, queryNames, maxEffectWords);
+    if (explain.length !== providerTags.length || explain.some((tag, i) => tag !== providerTags[i])) {
+      providerTags = explain;
+      markProviders(catalog, data.skills, explain);
+      markProviders(held, data.skills, explain);
+    }
     let count = 0;
     for (const li of catalog.children) {
       const {card, ids, tags, terms} = cards.get(Number(li.firstElementChild.dataset.pick));

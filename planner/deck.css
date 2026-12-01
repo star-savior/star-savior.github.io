@@ -50,6 +50,9 @@
 .deck-potentials details > summary { display: flex; align-items: center; justify-content: space-between; gap: .4rem; min-height: 44px; padding: .35rem .2rem; color: var(--teal); font-size: .93rem; }
 .deck-potentials details > summary::after { content: ''; flex: none; width: .42rem; height: .42rem; margin-right: .25rem; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); }
 .deck-potentials details[open] > summary::after { content: ''; transform: rotate(45deg); }
+.deck-provider { display: block; margin-top: .12rem; color: var(--ink); font-size: .8rem; font-weight: 550; line-height: 1.45; }
+.deck-provider:empty { display: none; }
+.deck-potentials summary:has(.deck-provider:not(:empty)) { border-inline-start: 3px solid var(--teal); padding-inline: .45rem; background: var(--deck-wash); }
 .deck-potentials dl { padding: .1rem .5rem .45rem; border-left: 2px solid var(--deck-edge); }
 .deck-potentials dt { color: var(--teal); font-weight: 700; font-size: .82rem; }
 .deck-potentials dd { margin: 0; font-size: .88rem; white-space: pre-line; }
