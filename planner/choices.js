@@ -1,5 +1,23 @@
-import {canLearn} from './model.js';
 import {esc, number} from './report.js';
+
+const kindNames = {stat:'훈련',resource:'자원',condition:'상태',buff:'여정 효과',item:'아이템',potential:'잠재스킬',statPotential:'능력치 잠재력'};
+const signed = n => (n > 0 ? '+' : '') + number(n);
+
+function rewardText(r, data) {
+  const name = `<span class="reward-kind">${esc(kindNames[r.kind] || r.kind)}</span> ${esc(r.name)}`;
+  const amount = r.kind === 'potential'
+    ? Number.isFinite(r.amount) ? ` <small>할인 단계 ${signed(r.amount)}</small>` : ''
+    : Number.isFinite(r.amount) ? ` <b>${signed(r.amount)}</b>` : ' <small>수량 미표기</small>';
+  const note = r.kind === 'potential' ? `Lv.1: ${data.skills[r.id].levels[0].description}` : data.sources.rewardNotes[r.kind]?.[r.name];
+  return name + amount + (note ? `<small class="effect-note">${esc(note)}</small>` : '');
+}
+
+function rewardList(rewards, data) {
+  // A pool is one reward group, not a promise that every listed member is granted.
+  return `<ul class="effect-listing">${rewards.map(r => r.kind === 'pool'
+    ? `<li>보상 후보 <small>(지급 방식 미확인)</small><ul>${r.candidates.map(c => `<li>${rewardText(c,data)}</li>`).join('')}</ul></li>`
+    : `<li>${rewardText(r,data)}</li>`).join('')}</ul>`;
+}
 
 function poolInputs(row, state) {
   if (!row.current) return '';
@@ -10,12 +28,14 @@ function poolInputs(row, state) {
   }).join('');
 }
 
-function fixedCheck(row, data, mixed = false) {
-  const e = row.event;
-  const title = mixed ? '어느 쪽이든' : e.request ? `${e.turn}턴 ${e.request} 승리` : e.title;
-  const note = !mixed && row.group !== 'shared' ? row.origins.join(' / ') : !row.defaultIncluded ? e.source : '';
-  const names = row.fixed.map(id => data.skills[id].name).join(' · ');
-  return `<label class="fixed-check"${mixed ? '' : ` id="ev-${row.key}"`}><input id="fixed-${row.key}" type="checkbox" data-fixed="${row.key}" ${row.included ? 'checked' : ''}><span><b>${esc(title)}</b> <span class="fixed-name">${esc(names)}</span>${note ? `<small>${esc(note)}</small>` : ''}</span></label>`;
+function automatic(row, state, data) {
+  const e = row.event, outcome = e.outcomes[0];
+  const name = e.request ? `${e.turn}턴 ${e.request} 승리` : e.title;
+  const note = [row.group === 'card' && row.origins.join(' / '), e.source, e.previous && `선행: ${e.previous.title}`].filter(Boolean).join(' · ');
+  const optional = !row.defaultIncluded && row.fixed.length > 0;
+  const tier = e.tiers?.find(t=>t.tier===state.hunts.get(e.id));
+  const rank = e.tiers ? `<label>토벌 단계<select data-hunt="${e.id}" id="hunt-${e.id}"><option value="">미지정 · 공통 보상</option>${e.tiers.map(t=>`<option value="${t.tier}" ${t===tier ? 'selected' : ''}>${t.tier}단계</option>`).join('')}</select></label>` : '';
+  return `<article class="auto-event" id="ev-${row.key}">${optional ? `<label><input type="checkbox" data-seen="${row.key}" id="seen-${row.key}" ${row.included ? 'checked' : ''}>${esc(name)} 발생</label>` : `<h3>${esc(name)}</h3>`}${note ? `<p class="event-origin">${esc(note)}</p>` : ''}${rank}${outcome.unresolved ? '<p>보상 미확인</p>' : rewardList(tier?.rewards || outcome.success,data)}</article>`;
 }
 function eventBlock(row, state, data) {
   const {event:e, key} = row;
@@ -28,33 +48,12 @@ function eventBlock(row, state, data) {
   if (e.difficulties === null) context.push('난이도 경로 미확인 · 해당 사건을 만났을 때만');
   if (e.requirements) context.push(...e.requirements.map(esc));
   const radios = row.routes.map(route => {
-    const preview = route.ids.map(id => {
-      const skill = data.skills[id], level = skill.levels[0];
-      const numeric = level.modifiers.map(m => `${data.stats[m.stat].name} ${m.value > 0 ? '+' : ''}${number(m.value)}${data.stats[m.stat].unit}`).join(' · ');
-      return `<span class="offer-name">${esc(skill.name)}${numeric ? ` <small>Lv.1 학습 시 ${esc(numeric)}</small>` : ''}</span>`;
-    }).join('');
-    const pool = route.pools.map(p => `<small>보상 후보: ${esc(p.candidates.map(c => c.name).join(' / '))}</small>`).join('');
-    const none = route.unknown ? '보상 미확인 · 미반영' : row.fixed.length ? '추가 잠재력 없음' : '잠재력 없음';
-    return `<label class="route"><input type="radio" name="route-${key}" id="${key}-${route.token}" data-event="${key}" value="${esc(route.token)}" ${row.current === route ? 'checked' : ''}><span><strong>${esc(route.label)}</strong>${route.short ? `<small>요약 대사: ${esc(route.short)}</small>` : ''}${preview}${pool}${!preview && !pool ? `<small>${none}</small>` : ''}${route.conditions.length ? `<small>${esc(route.conditions.join(' · '))}</small>` : ''}</span></label>`;
+    const id = `${key}-${route.token}`;
+    return `<div class="route"><input type="radio" name="route-${key}" id="${id}" aria-describedby="effects-${id}" data-event="${key}" value="${esc(route.token)}" ${row.current === route ? 'checked' : ''}><div class="route-body"><label for="${id}">${esc(route.label)}</label>${route.short ? `<small>요약 대사: ${esc(route.short)}</small>` : ''}<div id="effects-${id}">${route.conditions.length ? `<small>조건: ${esc(route.conditions.join(' · '))}</small>` : ''}${route.unknown ? '<small>보상 미확인 · 계산하지 않음</small>' : route.rewards.length ? rewardList(route.rewards,data) : '<small>기재된 보상 없음</small>'}</div></div></div>`;
   }).join('');
-  return `<fieldset class="event" id="ev-${key}"><legend>${esc(e.title)}</legend>${context.length ? `<p class="event-origin">${context.join(' · ')}</p>` : ''}${row.fixed.length ? fixedCheck(row,data,true) : ''}<div class="route-options">${radios}</div>${poolInputs(row,state)}${row.current ? `<button type="button" class="text-button" data-forget="${key}" id="forget-${key}">선택 해제</button>` : ''}</fieldset>`;
+  return `<fieldset class="event" id="ev-${key}"><legend>${esc(e.title)}</legend>${context.length ? `<p class="event-origin">${context.join(' · ')}</p>` : ''}<div class="route-options">${radios}</div>${poolInputs(row,state)}${row.current ? `<button type="button" class="text-button" data-forget="${key}" id="forget-${key}">선택 해제</button>` : ''}</fieldset>`;
 }
-function sourceText(source) { return `${source.name} · ${source.hint}`; }
-function skillBlock(c, unit, state, data) {
-  const s = c.skill, level = state.learned.get(c.id) || 0;
-  const eligible = canLearn(s,unit), ready = eligible && c.available;
-  const audience = s.categoryId == null ? s.role : (data.familyNames.get(s.categoryId) + ' 전용');
-  const reason = !unit ? '구원자 선택 필요' : !eligible ? `학습 불가 · ${audience}` : !c.available ? '출처 조건 미선택' : '조건 충족 시 학습 가능';
-  const ranked = [...c.sources].sort((a,b) => Number(b.ready) - Number(a.ready));
-  const links = ranked.map(r => r.eventKey && document.getElementById('ev-' + r.eventKey)
-    ? `<a href="#ev-${esc(r.eventKey)}">${esc(sourceText(r))}</a>` : esc(sourceText(r)));
-  const more = links.length > 1 ? `<details class="more-sources" id="more-${c.id}"><summary>다른 출처 ${links.length - 1}곳</summary><ul>${links.slice(1).map(t => `<li>${t}</li>`).join('')}</ul></details>` : '';
-  let cost = 0;
-  const options = s.levels.map(r => { cost += r.points; return `<option value="${r.level}" ${level === r.level ? 'selected' : ''}>Lv.${r.level} · ${number(cost)} PP</option>`; }).join('');
-  const row = s.levels.find(r => r.level === level) || s.levels[0];
-  return `<article class="skill-pick${level ? ' learned' : ''}" data-skill="${c.id}"><div class="skill-control"><div><small>${esc(reason)}</small><h3>${esc(s.name)}</h3></div><label>학습 단계<select id="learn-${c.id}" data-learn="${c.id}" aria-label="${esc(s.name)} 학습 단계" ${ready ? '' : 'disabled'}><option value="0">미학습</option>${options}</select></label></div><p class="skill-desc">${esc(row.description)}</p><p class="skill-source">${links[0]}</p>${more}</article>`;
-}
-export function renderChoices(data, state, plan) {
+export function renderEvents(data, state, plan) {
   const unit = data.units.get(state.unit);
   const local = [], commonForks = [], fixed = [], optional = [];
   const scenario = data.sources.scenario?.[state.difficulty];
@@ -62,22 +61,17 @@ export function renderChoices(data, state, plan) {
   for (const row of plan.events.values()) {
     if (scenario && row.event.exclusive === scenario.exclusive) { ending = row; continue; }
     if (row.routes.length) (row.group === 'shared' ? commonForks : local).push(row);
-    else if (row.fixed.length) (row.defaultIncluded ? fixed : optional).push(row);
+    else if (row.group !== 'card' && !row.defaultIncluded && row.fixed.length) optional.push(row);
+    else fixed.push(row);
   }
   const block = row => eventBlock(row,state,data);
-  const empty = plan.events.size ? '' : `<p class="empty-state">${state.deck.some(Boolean) ? '이 카드에는 잠재력 보상이 없습니다. 구원자를 고르면 공통 이벤트도 볼 수 있습니다.' : '구원자나 아르카나를 고르면 편성에 맞는 잠재력이 표시됩니다.'}</p>`;
-  fixed.sort((a,b) => (a.event.turn || 0) - (b.event.turn || 0));
-  const checked = fixed.filter(r => r.included).length;
-  const checks = fixed.length ? `<details class="fixed-group" id="fixed-events"><summary>고정 보상 <span>${checked}/${fixed.length} 체크</span></summary><p>카드 이벤트 완료·토벌 승리 기준입니다. 건너뛸 보상은 체크를 풀어 주세요.</p>${fixed.map(r => fixedCheck(r,data)).join('')}</details>` : '';
-  const shared = commonForks.length || optional.length ? `<details class="common-group" id="shared-events"><summary>공통 이벤트 · 갈림길 ${commonForks.length}개</summary><p>카드 편성과 무관한 여정 이벤트입니다. 만났을 때의 결과만 고르세요.</p>${commonForks.map(block).join('')}${optional.map(r => fixedCheck(r,data)).join('')}</details>` : '';
-  document.getElementById('route-list').innerHTML = empty + local.map(block).join('') + shared + checks;
+  const empty = local.length ? '' : '<p class="empty-state">이 다섯 장에는 따로 고를 카드 이벤트가 없습니다.</p>';
+  const autoBlock = r=>automatic(r,state,data);
+  const shared = commonForks.length || optional.length ? `<section class="common-forks"><h2>공통 여정 이벤트</h2><p class="intro-note">실제로 만난 사건만 고르세요.</p>${commonForks.map(block).join('')}${optional.map(autoBlock).join('')}</section>` : '';
+  const auto = fixed.length ? `<details id="automatic-events" class="common-group"><summary>선택 없이 정해지는 이벤트 효과 ${fixed.length}개</summary>${fixed.map(autoBlock).join('')}</details>` : '';
+  document.getElementById('route-list').innerHTML = `<section><h2>카드 이벤트</h2>${empty}${local.map(block).join('')}</section>${shared}${auto}`;
   const selected = scenario?.options.find(o => o.id === state.scenario);
   const alternate = ending ? `<optgroup label="재료 조합 밖의 결말"><option value="${ending.key}" ${ending.included ? 'selected' : ''}>${esc(ending.fixed.map(id => data.skills[id].name).join(' · '))}</option></optgroup>` : '';
-  document.getElementById('scenario-pick').innerHTML = unit && scenario ? `<details class="scenario" id="scenario-group" ${selected || ending?.included ? 'open' : ''}><summary>어려움 · ${esc(scenario.title)}</summary><div${ending ? ` id="ev-${ending.key}"` : ''}><label>이 사건에서 받은 잠재력<select id="scenario"><option value="0">반영하지 않음</option><optgroup label="재료 조합 · 여정 잠재력 1개">${scenario.options.map(o => `<option value="${o.id}" ${o.id === state.scenario ? 'selected' : ''}>${esc(data.skills[o.id].name)}</option>`).join('')}</optgroup>${alternate}</select></label>${selected ? `<p>필요 재료: ${esc(selected.materials.join(' + '))}</p>` : ending?.included ? '<p>재료 조합과 다른 결말입니다. 발생 조건은 확인되지 않았습니다.</p>' : ''}</div></details>` : '';
-  const visible = [], common = [];
-  const ranked = [...plan.candidates.values()].sort((a,b) => a.skill.name.localeCompare(b.skill.name,'ko') || a.id-b.id);
-  for (const c of ranked) {
-    (c.group === 'shared' && !c.available ? common : visible).push(skillBlock(c,unit,state,data));
-  }
-  document.getElementById('skill-list').innerHTML = (visible.join('') || '<p class="empty-state">구원자나 카드를 고르면 편성에서 얻을 수 있는 잠재력이 표시됩니다.</p>') + (common.length ? `<details class="common-group" id="shared-skills"><summary>다른 공통 이벤트 잠재력 ${common.length}개</summary>${common.join('')}</details>` : '');
+  const scenarioRewards = selected ? [{kind:'potential',id:selected.id,name:data.skills[selected.id].name},...scenario.otherRewards] : ending?.included ? ending.event.outcomes[0].success : [];
+  document.getElementById('scenario-pick').innerHTML = unit && scenario ? `<section class="scenario" id="scenario-group"><h2>${esc(scenario.title)}</h2><div${ending ? ` id="ev-${ending.key}"` : ''}><label>이 사건에서 받은 잠재스킬<select id="scenario"><option value="0">반영하지 않음</option><optgroup label="재료 조합 · 여정 잠재력 1개">${scenario.options.map(o => `<option value="${o.id}" ${o.id === state.scenario ? 'selected' : ''}>${esc(data.skills[o.id].name)}</option>`).join('')}</optgroup>${alternate}</select></label>${selected ? `<p>필요 재료: ${esc(selected.materials.join(' + '))}</p>` : ending?.included ? '<p>재료 조합과 다른 결말입니다. 발생 조건은 확인되지 않았습니다.</p>' : ''}${scenarioRewards.length ? rewardList(scenarioRewards,data) : ''}</div></section>` : '';
 }

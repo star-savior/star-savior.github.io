@@ -1,0 +1,805 @@
+{
+  "build": 279579,
+  "source": {
+    "catalogSha256": "ddd914bbf9e6bbe34c1b137cc8fc6156380c64bc75f6379a20faef1e261105cb",
+    "rowsSha256": "4f41ac47014e42a198ff61895c3ad291b001597514b9f675e67306919f9dd34d"
+  },
+  "caps": {
+    "NST_RATE_CRITICAL": 100,
+    "NST_RATE_CRITICAL_DAMAGE": 300
+  },
+  "units": {
+    "1000": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 98
+    },
+    "1001": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 100
+    },
+    "1002": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 100
+    },
+    "1003": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 93
+    },
+    "1005": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 93
+    },
+    "1008": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 100
+    },
+    "1009": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 95
+    },
+    "1010": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 100
+    },
+    "1011": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 95
+    },
+    "1013": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 95
+    },
+    "1014": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 103
+    },
+    "1015": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 90
+    },
+    "1016": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 100
+    },
+    "1017": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 100
+    },
+    "1018": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 95
+    },
+    "1019": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 95
+    },
+    "1020": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 93
+    },
+    "1021": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 90
+    },
+    "1023": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 90
+    },
+    "1024": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 98
+    },
+    "1025": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 100
+    },
+    "1026": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 100
+    },
+    "1027": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 100
+    },
+    "1029": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 90
+    },
+    "1030": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 90
+    },
+    "1031": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 90
+    },
+    "1032": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 90
+    },
+    "1033": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 100
+    },
+    "1034": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 103
+    },
+    "1039": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 100
+    },
+    "1040": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 100
+    },
+    "1041": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 95
+    },
+    "1042": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 100
+    },
+    "1043": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 100
+    },
+    "1044": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 100
+    },
+    "1045": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 95
+    },
+    "1046": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 90
+    },
+    "1049": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 103
+    },
+    "1051": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 100
+    },
+    "1052": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 90
+    },
+    "1053": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 90
+    },
+    "1054": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 98
+    },
+    "1055": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 95
+    },
+    "1056": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 90
+    },
+    "1057": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 90
+    },
+    "1058": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 93
+    },
+    "1059": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 95
+    },
+    "1060": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 90
+    },
+    "1061": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 103
+    },
+    "1501": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 95
+    },
+    "1502": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 95
+    },
+    "1506": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 90
+    },
+    "1507": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 95
+    },
+    "1508": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 100
+    },
+    "1509": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 90
+    },
+    "1510": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 100
+    },
+    "1511": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 100
+    },
+    "3001": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 95
+    },
+    "3002": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 100
+    },
+    "3003": {
+      "NST_RATE_CRITICAL": 5,
+      "NST_RATE_CRITICAL_DAMAGE": 50,
+      "NST_TURN_SPEED": 103
+    }
+  },
+  "resonance": {
+    "1000": [
+      {
+        "grade": 4,
+        "stat": "NST_RATE_CRITICAL",
+        "value": 3
+      },
+      {
+        "grade": 8,
+        "stat": "NST_RATE_CRITICAL",
+        "value": 6
+      },
+      {
+        "grade": 10,
+        "stat": "NST_RATE_CRITICAL_DAMAGE",
+        "value": 18
+      }
+    ],
+    "1001": [
+      {
+        "grade": 4,
+        "stat": "NST_RATE_CRITICAL",
+        "value": 3
+      },
+      {
+        "grade": 8,
+        "stat": "NST_RATE_CRITICAL",
+        "value": 6
+      },
+      {
+        "grade": 10,
+        "stat": "NST_RATE_CRITICAL_DAMAGE",
+        "value": 18
+      }
+    ],
+    "1003": [
+      {
+        "grade": 4,
+        "stat": "NST_RATE_CRITICAL_DAMAGE",
+        "value": 6
+      },
+      {
+        "grade": 8,
+        "stat": "NST_RATE_CRITICAL_DAMAGE",
+        "value": 12
+      },
+      {
+        "grade": 10,
+        "stat": "NST_RATE_CRITICAL",
+        "value": 9
+      }
+    ],
+    "1005": [
+      {
+        "grade": 4,
+        "stat": "NST_RATE_CRITICAL",
+        "value": 3
+      },
+      {
+        "grade": 8,
+        "stat": "NST_RATE_CRITICAL",
+        "value": 6
+      }
+    ],
+    "1008": [
+      {
+        "grade": 2,
+        "stat": "NST_TURN_SPEED",
+        "value": 2
+      },
+      {
+        "grade": 6,
+        "stat": "NST_TURN_SPEED",
+        "value": 4
+      },
+      {
+        "grade": 10,
+        "stat": "NST_TURN_SPEED",
+        "value": 6
+      }
+    ],
+    "1009": [
+      {
+        "grade": 4,
+        "stat": "NST_RATE_CRITICAL",
+        "value": 3
+      },
+      {
+        "grade": 8,
+        "stat": "NST_RATE_CRITICAL",
+        "value": 6
+      },
+      {
+        "grade": 10,
+        "stat": "NST_RATE_CRITICAL_DAMAGE",
+        "value": 18
+      }
+    ],
+    "1010": [
+      {
+        "grade": 6,
+        "stat": "NST_TURN_SPEED",
+        "value": 4
+      }
+    ],
+    "1014": [
+      {
+        "grade": 6,
+        "stat": "NST_TURN_SPEED",
+        "value": 4
+      }
+    ],
+    "1015": [
+      {
+        "grade": 10,
+        "stat": "NST_RATE_CRITICAL",
+        "value": 9
+      }
+    ],
+    "1016": [
+      {
+        "grade": 10,
+        "stat": "NST_TURN_SPEED",
+        "value": 6
+      }
+    ],
+    "1017": [
+      {
+        "grade": 6,
+        "stat": "NST_RATE_CRITICAL",
+        "value": 6
+      }
+    ],
+    "1020": [
+      {
+        "grade": 4,
+        "stat": "NST_RATE_CRITICAL_DAMAGE",
+        "value": 6
+      },
+      {
+        "grade": 8,
+        "stat": "NST_RATE_CRITICAL_DAMAGE",
+        "value": 12
+      }
+    ],
+    "1021": [
+      {
+        "grade": 4,
+        "stat": "NST_RATE_CRITICAL_DAMAGE",
+        "value": 6
+      },
+      {
+        "grade": 8,
+        "stat": "NST_RATE_CRITICAL_DAMAGE",
+        "value": 12
+      },
+      {
+        "grade": 10,
+        "stat": "NST_RATE_CRITICAL",
+        "value": 9
+      }
+    ],
+    "1027": [
+      {
+        "grade": 6,
+        "stat": "NST_TURN_SPEED",
+        "value": 4
+      }
+    ],
+    "1030": [
+      {
+        "grade": 10,
+        "stat": "NST_RATE_CRITICAL",
+        "value": 9
+      }
+    ],
+    "1031": [
+      {
+        "grade": 10,
+        "stat": "NST_TURN_SPEED",
+        "value": 6
+      }
+    ],
+    "1032": [
+      {
+        "grade": 2,
+        "stat": "NST_RATE_CRITICAL",
+        "value": 3
+      },
+      {
+        "grade": 6,
+        "stat": "NST_RATE_CRITICAL_DAMAGE",
+        "value": 12
+      },
+      {
+        "grade": 10,
+        "stat": "NST_RATE_CRITICAL",
+        "value": 9
+      }
+    ],
+    "1033": [
+      {
+        "grade": 4,
+        "stat": "NST_TURN_SPEED",
+        "value": 2
+      },
+      {
+        "grade": 8,
+        "stat": "NST_TURN_SPEED",
+        "value": 4
+      }
+    ],
+    "1034": [
+      {
+        "grade": 6,
+        "stat": "NST_TURN_SPEED",
+        "value": 4
+      }
+    ],
+    "1039": [
+      {
+        "grade": 4,
+        "stat": "NST_TURN_SPEED",
+        "value": 2
+      },
+      {
+        "grade": 8,
+        "stat": "NST_TURN_SPEED",
+        "value": 4
+      }
+    ],
+    "1041": [
+      {
+        "grade": 6,
+        "stat": "NST_TURN_SPEED",
+        "value": 4
+      }
+    ],
+    "1042": [
+      {
+        "grade": 6,
+        "stat": "NST_TURN_SPEED",
+        "value": 4
+      }
+    ],
+    "1044": [
+      {
+        "grade": 6,
+        "stat": "NST_TURN_SPEED",
+        "value": 4
+      }
+    ],
+    "1046": [
+      {
+        "grade": 4,
+        "stat": "NST_TURN_SPEED",
+        "value": 2
+      },
+      {
+        "grade": 8,
+        "stat": "NST_TURN_SPEED",
+        "value": 4
+      }
+    ],
+    "1049": [
+      {
+        "grade": 2,
+        "stat": "NST_TURN_SPEED",
+        "value": 2
+      },
+      {
+        "grade": 6,
+        "stat": "NST_TURN_SPEED",
+        "value": 4
+      },
+      {
+        "grade": 10,
+        "stat": "NST_TURN_SPEED",
+        "value": 6
+      }
+    ],
+    "1053": [
+      {
+        "grade": 4,
+        "stat": "NST_RATE_CRITICAL",
+        "value": 3
+      },
+      {
+        "grade": 6,
+        "stat": "NST_RATE_CRITICAL_DAMAGE",
+        "value": 12
+      },
+      {
+        "grade": 8,
+        "stat": "NST_RATE_CRITICAL",
+        "value": 6
+      }
+    ],
+    "1054": [
+      {
+        "grade": 10,
+        "stat": "NST_TURN_SPEED",
+        "value": 6
+      }
+    ],
+    "1056": [
+      {
+        "grade": 4,
+        "stat": "NST_RATE_CRITICAL",
+        "value": 3
+      },
+      {
+        "grade": 8,
+        "stat": "NST_RATE_CRITICAL",
+        "value": 6
+      }
+    ],
+    "1057": [
+      {
+        "grade": 4,
+        "stat": "NST_RATE_CRITICAL_DAMAGE",
+        "value": 6
+      },
+      {
+        "grade": 8,
+        "stat": "NST_RATE_CRITICAL_DAMAGE",
+        "value": 12
+      }
+    ],
+    "1058": [
+      {
+        "grade": 2,
+        "stat": "NST_RATE_CRITICAL",
+        "value": 3
+      },
+      {
+        "grade": 6,
+        "stat": "NST_TURN_SPEED",
+        "value": 4
+      },
+      {
+        "grade": 10,
+        "stat": "NST_RATE_CRITICAL",
+        "value": 9
+      }
+    ],
+    "1059": [
+      {
+        "grade": 10,
+        "stat": "NST_TURN_SPEED",
+        "value": 6
+      }
+    ],
+    "1060": [
+      {
+        "grade": 4,
+        "stat": "NST_RATE_CRITICAL",
+        "value": 3
+      },
+      {
+        "grade": 8,
+        "stat": "NST_RATE_CRITICAL",
+        "value": 6
+      }
+    ],
+    "1061": [
+      {
+        "grade": 4,
+        "stat": "NST_TURN_SPEED",
+        "value": 2
+      },
+      {
+        "grade": 8,
+        "stat": "NST_TURN_SPEED",
+        "value": 4
+      }
+    ],
+    "1506": [
+      {
+        "grade": 2,
+        "stat": "NST_RATE_CRITICAL",
+        "value": 3
+      },
+      {
+        "grade": 6,
+        "stat": "NST_TURN_SPEED",
+        "value": 4
+      },
+      {
+        "grade": 10,
+        "stat": "NST_RATE_CRITICAL",
+        "value": 9
+      }
+    ],
+    "1509": [
+      {
+        "grade": 10,
+        "stat": "NST_RATE_CRITICAL_DAMAGE",
+        "value": 18
+      }
+    ],
+    "1511": [
+      {
+        "grade": 4,
+        "stat": "NST_RATE_CRITICAL",
+        "value": 3
+      },
+      {
+        "grade": 8,
+        "stat": "NST_RATE_CRITICAL",
+        "value": 6
+      },
+      {
+        "grade": 10,
+        "stat": "NST_RATE_CRITICAL_DAMAGE",
+        "value": 18
+      }
+    ],
+    "3002": [
+      {
+        "grade": 6,
+        "stat": "NST_RATE_CRITICAL",
+        "value": 6
+      }
+    ],
+    "3003": [
+      {
+        "grade": 4,
+        "stat": "NST_TURN_SPEED",
+        "value": 2
+      },
+      {
+        "grade": 6,
+        "stat": "NST_RATE_CRITICAL",
+        "value": 6
+      },
+      {
+        "grade": 8,
+        "stat": "NST_TURN_SPEED",
+        "value": 4
+      }
+    ]
+  },
+  "passives": {
+    "1015": {
+      "stat": "NST_RATE_CRITICAL_DAMAGE",
+      "levels": [
+        15,
+        15,
+        20,
+        25
+      ]
+    },
+    "1023": {
+      "stat": "NST_RATE_CRITICAL_DAMAGE",
+      "levels": [
+        15,
+        15,
+        20,
+        25
+      ]
+    },
+    "1043": {
+      "stat": "NST_RATE_CRITICAL",
+      "levels": [
+        0,
+        5,
+        10,
+        15
+      ]
+    },
+    "1506": {
+      "stat": "NST_RATE_CRITICAL",
+      "levels": [
+        3,
+        6,
+        9,
+        12
+      ],
+      "blossom": 15
+    },
+    "1511": {
+      "stat": "NST_RATE_CRITICAL",
+      "levels": [
+        3,
+        6,
+        9,
+        12
+      ],
+      "blossom": 15
+    }
+  }
+}

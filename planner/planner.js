@@ -1,13 +1,11 @@
-import {derive} from './model.js';
-import {renderChoices} from './choices.js';
-import {esc, renderReport, setupAxes} from './report.js';
+import {canLearn, derive} from './model.js';
+import {passiveOptions} from './base-stats.js';
+import {navigation} from './navigation.js';
 
 const $ = id => document.getElementById(id);
 const indexed = rows => new Map(rows.map(row => [row.id,row]));
-const fold = text => String(text).normalize('NFC').toLocaleLowerCase('ko').replace(/\s+/g,'');
-const statAliases = {NST_RATE_CRITICAL:'치확', NST_RATE_CRITICAL_DAMAGE:'치피 치명', NST_NV_RATE_ATK:'공증', NST_RATE_EFFECT_HIT:'효적 적중'};
 async function load(path) {
-  const response = await fetch(path);
+  const response = await fetch(import.meta.resolve(path.startsWith('.') ? path : './'+path));
   if (!response.ok) throw new Error(`${response.status} ${path}`);
   return response.json();
 }
@@ -24,12 +22,19 @@ function readState(data) {
   const unit = data.units.get(Number(p.get('unit')))?.id || 0;
   const raw = (p.get('axes') || '').split(',');
   const grade = Number(p.get('res')), max = Math.max(0,...(data.sources.heroes[unit]?.resonance || []).map(r => r.grade));
+  const passive = unit && passiveOptions(data.baseline,unit);
+  const blossom = Boolean(passive?.canBlossom && p.get('bloom') === '1');
+  const levels = unit && passiveOptions(data.baseline,unit,blossom);
+  const choice = Number(p.get('passive'));
   return {unit, deck, grade:Number.isInteger(grade) && grade >= 0 && grade <= max ? grade : 0,
     difficulty:data.grad.difficulties.find(d => d.id === Number(p.get('difficulty')))?.id || 3,
+    passiveLevel:levels?.levels?.includes(choice) && choice !== levels.defaultLevel ? choice : undefined, blossom,
     paths:new Map(pairs('events')), pool:new Map(pairs('pool').map(([key,id]) => [key,+id])), learned:new Map(pairs('learn').map(([id,l]) => [+id,+l])),
+    discounts:new Map(pairs('discounts').filter(([id,r]) => /^\d+$/.test(id) && /^\d+$/.test(r)).map(([id,r])=>[+id,+r])),
+    hunts:new Map(pairs('hunts').map(([id,tier])=>[+id,+tier])),
     scenario:Number(p.get('scenario')) || 0, axes:data.grad.attributes.map((a,i) => /^\d+$/.test(raw[i] || '') ? raw[i] : '')};
 }
-function saveState(s) {
+function address(s) {
   const url = new URL(location.href), p = url.searchParams;
   const set = (k,v) => { if (v) p.set(k,v); else p.delete(k); };
   const csv = v => v.join(',').replace(/,+$/,'');
@@ -37,121 +42,81 @@ function saveState(s) {
   set('difficulty',s.difficulty === 3 ? 0 : s.difficulty); set('axes',csv(s.axes));
   set('events',[...s.paths].map(([id,v]) => `${id}~${v}`).join(',')); set('pool',[...s.pool].map(([key,id]) => `${key}~${id}`).join(','));
   set('learn',[...s.learned].map(([id,l]) => `${id}~${l}`).join(',')); set('scenario',s.scenario);
-  if (url.href !== location.href) history.replaceState(null,'',url);
-}
-function art(isUnit, id) { return isUnit ? `../characters/art/portraits/${id}.webp` : `../arcana/art/thumbs/${id}.webp`; }
-function slotFace(button,row,isUnit,index) {
-  const label = isUnit ? '구원자' : `아르카나 ${index+1}`;
-  const title = row ? (isUnit ? row.displayName : row.name) : (isUnit ? '구원자 선택' : '카드 선택');
-  const sub = row ? (isUnit ? `${row.element} · ${row.role}` : `${row.grade} · ${row.owner} · ${row.stat}`) : '';
-  button.classList.toggle('filled',Boolean(row));
-  button.setAttribute('aria-label',`${label}: ${row ? title + ' 교체' : '선택'}`);
-  button.innerHTML = `<span class="slot-label">${label}</span><span class="slot-art">${row ? `<img src="${art(isUnit,row.id)}" alt="" width="${isUnit ? 112 : 240}" height="${isUnit ? 112 : 132}">` : '<span aria-hidden="true">＋</span>'}</span><strong>${esc(title)}</strong>${sub ? `<small>${esc(sub)}</small>` : ''}`;
-}
-function describeCard(card, data) {
-  const ids = new Set();
-  for (const e of data.cardEvents[card.id]) for (const r of e.outcomes) for (const item of [...r.success,...(r.failure || [])]) if (item.kind === 'potential') ids.add(item.id);
-  const skills = [...ids].map(id => data.skills[id]);
-  const extra = skills.flatMap(s => [s.name,s.levels[0].description,...s.levels[0].modifiers.map(m => statAliases[m.stat] || '')]);
-  return {terms:fold([card.name,card.owner,card.stat,card.grade,card.id,...extra].join(' ')),
-    sub:`${card.grade} · ${card.owner} · ${card.stat} 훈련`, note:skills.map(s => s.name).join(' / ')};
+  set('passive',s.passiveLevel); set('bloom',s.blossom ? '1' : '');
+  set('discounts',[...s.discounts].map(([id,r])=>`${id}~${r}`).join(','));
+  set('hunts',[...s.hunts].map(([id,tier])=>`${id}~${tier}`).join(','));
+  return url;
 }
 
 async function start() {
-  const roster = JSON.parse($('roster-data').textContent);
-  const [eventDb,sources,effects,grad] = await Promise.all(['../arcana/events.json','sources.json','skills.json','graduation.json'].map(load));
-  if (![eventDb,sources,effects,grad].every(db => db.build === roster.build)) throw new Error('세팅 자료의 빌드가 일치하지 않습니다.');
-  const data = {units:indexed(roster.units),cards:indexed(roster.cards),familyNames:new Map(roster.units.map(u => [u.categoryId,u.name])),cardEvents:eventDb.cards,sources,skills:effects.skills,stats:effects.stats,grad};
-  const state = readState(data), decks = new Map(roster.cards.map(c => [c.id,describeCard(c,data)]));
-  let plan, editing;
-  const dialog = $('picker');
-  function paintBoard() {
-    const unit = data.units.get(state.unit);
-    slotFace($('hero-slot'),unit,true,0);
-    state.deck.forEach((id,i) => slotFace($('slot-'+i),data.cards.get(id),false,i));
-    const ranks = data.sources.heroes[state.unit]?.resonance || [];
-    const max = Math.max(0,...ranks.map(r => r.grade));
-    $('resonance').innerHTML = '<option value="0">미반영</option>' + Array.from({length:max},(_,i) => `<option value="${i+1}">${i+1}단계</option>`).join('');
-    $('resonance').value = state.grade;
-    $('resonance').disabled = !max;
-    $('deck-count').textContent = `아르카나 ${state.deck.filter(Boolean).length} / 5`;
-    $('example-plan').hidden = Boolean(unit || state.deck.some(Boolean));
+  const root = $('workspace'), step = root.dataset.step, nav = navigation();
+  const [roster,sources,grad,baseline] = await Promise.all(['roster.json','sources.json','graduation.json','baseline.json'].map(load));
+  const data = {units:indexed(roster.units),cards:indexed(roster.cards),familyNames:new Map(roster.units.map(u=>[u.categoryId,u.name])),sources,grad,baseline};
+  if (![sources,grad,baseline].every(db=>db.build===roster.build)) throw new Error('세팅 자료 빌드 불일치');
+  const state = readState(data);
+  if (step !== 'hero' && !state.unit) { nav.redirect('hero'); return; }
+  if ((step === 'events' || step === 'skills') && !state.deck.every(Boolean)) { nav.redirect('deck'); return; }
+  if (step !== 'hero') {
+    const [events,effects] = await Promise.all(['../arcana/events.json','skills.json'].map(load));
+    if (events.build!==roster.build || effects.build!==roster.build) throw new Error('이벤트 및 스킬 자료 빌드 불일치');
+    Object.assign(data,{cardEvents:events.cards,skills:effects.skills,stats:effects.stats});
   }
-  function update(repaint = false) {
-    const focus = document.activeElement?.id;
-    const opened = [...document.querySelectorAll('#planning details[open][id]')].map(n => n.id);
-    plan = derive(data,state);
-    if (repaint) paintBoard();
-    renderChoices(data,state,plan);
-    renderReport(data,state,plan);
-    for (const id of opened) if ($(id)) $(id).open = true;
-    if (focus && document.activeElement === document.body) $(focus)?.focus({preventScroll:true});
-    saveState(state);
+  let plan, price, paint = ()=>{};
+  function update() {
+    const focus=document.activeElement?.id, opened=[...root.querySelectorAll('details[open][id]')].map(n=>n.id);
+    if (data.cardEvents) {
+      plan=derive(data,state);
+      for (const [id,tier] of state.hunts) if (!plan.events.get(`g${id}`)?.event.tiers?.some(t=>t.tier===tier)) state.hunts.delete(id);
+      for (const id of state.discounts.keys()) {
+        const c=plan.candidates.get(id);
+        if (!c?.available || !canLearn(c.skill,data.units.get(state.unit))) state.discounts.delete(id);
+      }
+    }
+    paint();
+    const count=state.deck.filter(Boolean).length, unit=data.units.get(state.unit);
+    $('lineup-note').textContent=!unit ? '먼저 구원자를 고르세요.' : `${unit.displayName} · ${grad.difficulties.find(d=>d.id===state.difficulty).name} · 아르카나 ${count}/5${step==='deck' && count<5 ? ` · ${5-count}장 더 고르세요` : ''}`;
+    nav.save(address(state),state);
+    for(const id of opened) if($(id)) $(id).open=true;
+    if (focus && document.activeElement===document.body) $(focus)?.focus({preventScroll:true});
   }
-  function filterPicker() {
-    const words = $('pick-search').value.trim().split(/\s+/).map(fold);
-    let count = 0;
-    for (const li of $('pick-list').children) { li.hidden = !words.every(w => li.dataset.terms.includes(w)); if (!li.hidden) count++; }
-    $('pick-count').textContent = !count ? '일치하는 항목이 없습니다. 다른 이름으로 찾아보세요.' : editing === 'hero' ? `구원자 ${count}종` : `${count}종 · 같은 인물의 카드는 한 칸만 편성할 수 있습니다.`;
+  if(step==='hero') {
+    const {setupHero}=await import('./hero.js'); setupHero(data,state,update);
+  } else if(step==='deck') {
+    const {setupDeck}=await import('./deck.js'); setupDeck($('deck-editor'),data,state,update);
+  } else if(step==='events') {
+    const {renderEvents}=await import('./choices.js'); paint=()=>renderEvents(data,state,plan);
+  } else {
+    const [{renderSkills},{renderReport,setupAxes},{pricePlan,discountRates}]=await Promise.all([import('./skills.js'),import('./report.js'),import('./pp.js')]);
+    for(const [id,rate] of state.discounts) if(!discountRates.includes(rate)) state.discounts.delete(id);
+    setupAxes(data,state);
+    paint=()=>{price=pricePlan(data,state,plan); renderSkills(data,state,plan,price); renderReport(data,state,plan,price);};
+    $('axis-fields').addEventListener('input',e=>{
+      if (e.target.dataset.axis==null) return;
+      state.axes[+e.target.dataset.axis]=e.target.value; renderReport(data,state,plan,price); nav.save(address(state),state);
+    });
   }
-  function openPicker(target) {
-    editing = target.dataset.slot;
-    const isUnit = editing === 'hero', index = isUnit ? -1 : Number(editing);
-    const blocked = new Set(state.deck.filter((id,i) => i !== index && id).map(id => data.cards.get(id).categoryId));
-    const current = isUnit ? state.unit : state.deck[index];
-    $('pick-title').textContent = isUnit ? '구원자 선택' : `아르카나 ${index+1} 선택`;
-    document.querySelector('.pick-search').textContent = isUnit ? '이름·칭호·직업으로 찾기' : '카드·인물·잠재력으로 찾기';
-    $('pick-search').placeholder = isUnit ? '예: 루나, 캐스터' : '예: 카넬리아, 치확';
-    $('pick-search').value = ''; $('pick-clear').disabled = !current;
-    $('pick-list').innerHTML = (isUnit ? roster.units : roster.cards).map(row => {
-      const card = !isUnit && decks.get(row.id), disabled = !isUnit && blocked.has(row.categoryId);
-      const title = isUnit ? row.displayName : row.name;
-      const sub = isUnit ? `${row.title} · ${row.element} · ${row.role}` : card.sub;
-      const note = disabled ? '같은 인물의 카드가 이미 편성됨' : row.id === current ? '현재 편성' : card?.note || '';
-      const terms = isUnit ? fold([title,row.name,row.alias || '',sub,row.id].join(' ')) : card.terms;
-      return `<li data-terms="${esc(terms)}"><button type="button" data-pick="${row.id}" ${disabled ? 'disabled' : ''}><img src="${art(isUnit,row.id)}" alt="" width="${isUnit ? 54 : 80}" height="${isUnit ? 54 : 44}" loading="lazy"><span><b>${esc(title)}</b><small>${esc(sub)}</small>${note ? `<small>${esc(note)}</small>` : ''}</span></button></li>`;
-    }).join('');
-    filterPicker(); dialog.showModal(); $('pick-search').focus();
-  }
-  function choose(id) {
-    if (editing === 'hero') {
-      if (id !== state.unit) { state.unit = id; state.grade = 0; }
-    } else state.deck[Number(editing)] = id;
-    dialog.close(); update(true);
-  }
-  $('difficulty').innerHTML = grad.difficulties.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join('');
-  $('difficulty').value = state.difficulty;
-  setupAxes(data,state); update(true);
-  $('formation').addEventListener('click',e => {
-    const target = e.target.closest('button[data-slot]');
-    if (target) openPicker(target);
-  });
-  $('pick-list').addEventListener('click',e => { const b = e.target.closest('button[data-pick]'); if (b && !b.disabled) choose(+b.dataset.pick); });
-  $('pick-search').addEventListener('input',filterPicker);
-  $('pick-close').addEventListener('click',() => dialog.close());
-  // Chromium's search field otherwise consumes the first Escape to clear the query.
-  dialog.addEventListener('keydown',e => {
-    if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); dialog.close(); }
-  });
-  $('pick-clear').addEventListener('click',() => choose(0));
-  $('difficulty').addEventListener('change',e => {state.difficulty = +e.target.value; update();});
-  $('resonance').addEventListener('change',e => {state.grade = +e.target.value; update();});
-  $('example-plan').addEventListener('click',() => {
-    state.unit = 1003; state.deck[0] = 7100501; state.paths.set('c710050101','1s'); state.paths.set('c710050102','1s'); state.learned.set(21005,1);
-    update(true); $('c710050102-1s')?.focus();
-  });
-  $('planning').addEventListener('change',e => {
+  root.addEventListener('change',e => {
     const input = e.target, d = input.dataset;
-    if (d.fixed) {
-      const row = plan.events.get(d.fixed);
-      if (input.checked === row.defaultIncluded) state.paths.delete(row.key);
-      else state.paths.set(row.key,input.checked ? 'on' : 'off');
+    if (d.seen) {
+      if (input.checked) state.paths.set(d.seen,'on');
+      else state.paths.delete(d.seen);
     } else if (d.event) {
       const ex = plan.events.get(d.event).event.exclusive;
       if (ex) for (const row of plan.events.values()) if (row.event.exclusive === ex) state.paths.delete(row.key);
       state.paths.set(d.event,input.value);
     } else if (d.pool) { if (+input.value) state.pool.set(d.pool,+input.value); else state.pool.delete(d.pool); }
-    else if (d.learn) { if (+input.value) state.learned.set(+d.learn,+input.value); else state.learned.delete(+d.learn); }
+    else if (d.level) state.learned.set(+d.level,+input.value);
+    else if (d.hunt) {
+      if (input.value) state.hunts.set(+d.hunt,+input.value);
+      else state.hunts.delete(+d.hunt);
+    }
+    else if (d.enable) {
+      if (input.checked) state.learned.delete(+d.enable);
+      else state.learned.set(+d.enable,0);
+    } else if (d.discount) {
+      if (input.value==='auto') state.discounts.delete(+d.discount);
+      else state.discounts.set(+d.discount,+input.value);
+    }
     else if (input.id === 'scenario') {
       state.scenario = Number(input.value) || 0;
       const ex = data.sources.scenario[state.difficulty].exclusive;
@@ -162,14 +127,14 @@ async function start() {
     } else return;
     update();
   });
-  $('planning').addEventListener('click',e => {
-    const clear = e.target.closest('[data-forget]');
-    if (clear) { const key = clear.dataset.forget; state.paths.delete(key); update(); document.getElementById(`ev-${key}`)?.querySelector('input[type=radio]')?.focus({preventScroll:true}); }
-    const a = e.target.closest('a[href^="#ev-"]');
-    if (a) { let n = $(a.hash.slice(1)); while (n) { if (n.tagName === 'DETAILS') n.open = true; n = n.parentElement; } }
+  root.addEventListener('click',e=>{
+    const clear=e.target.closest('[data-forget]');
+    if (!clear) return;
+    const key=clear.dataset.forget; state.paths.delete(key); update(); $('ev-'+key)?.querySelector('input[type=radio]')?.focus({preventScroll:true});
   });
-  $('axis-fields').addEventListener('input',e => { if (e.target.dataset.axis == null) return; state.axes[+e.target.dataset.axis] = e.target.value; renderReport(data,state,plan); saveState(state); });
-  $('boot').hidden = true; $('formation').hidden = false; $('planning').hidden = false;
+  update(); $('boot').hidden=true; root.hidden=false;
+  const dest=location.hash && $(location.hash.slice(1));
+  if(dest) {for(let n=dest;n;n=n.parentElement) if(n.tagName==='DETAILS') n.open=true; dest.scrollIntoView();}
 }
 start().catch(error => {
   console.error(error);

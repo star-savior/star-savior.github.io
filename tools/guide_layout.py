@@ -14,7 +14,7 @@ def form_options(items, label):
     return f'<option value="">모든 {label}</option>' + ''.join(f'<option>{esc(v)}</option>' for v in items)
 
 
-def document(area, title, description, content, catalog, *, listing=False, level_picker=False):
+def document(area, title, description, content, catalog, *, listing=False, level_picker=False, extra_head=''):
     nav = ['<a href="../">여정 서포트</a>']
     for folder, label in [('characters', '구원자 도감'), ('arcana', '아르카나 도감'), ('planner', '여정 세팅')]:
         active = folder == area
@@ -25,15 +25,12 @@ def document(area, title, description, content, catalog, *, listing=False, level
     script = '<script src="../guide-search.js" defer></script>' if listing else ''
     if level_picker:
         script += '<script src="levels.js" defer></script>'
-    if area == 'planner':
-        css = '<link rel="stylesheet" href="planner.css">'
-        script = '<script type="module" src="planner.js"></script>'
     return f'''<!doctype html>
 <html lang="ko"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#122238"><meta name="description" content="{esc(description)}">
 <title>{esc(title)} | 스타세이비어</title><link rel="icon" href="../mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../site.css"><link rel="stylesheet" href="../guide.css">{css}{script}
+<link rel="stylesheet" href="../site.css"><link rel="stylesheet" href="../guide.css">{css}{script}{extra_head}
 </head><body class="guide {area}"><a class="skip" href="#main">본문으로 건너뛰기</a>
 <header class="mast" id="top"><div class="wrap mast-inner"><a class="brand" href="../"><img src="../mark.svg" width="36" height="36" alt="">스타 세이비어</a><nav aria-label="사이트 메뉴">{''.join(nav)}</nav></div></header>
 <main id="main">{content}</main>

@@ -1,4 +1,5 @@
 import {graduation, trainingGrade} from './graduation.js';
+import {heroBase} from './base-stats.js';
 
 export function esc(value) {
   return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
@@ -6,13 +7,27 @@ export function esc(value) {
 const numbers = new Intl.NumberFormat('ko-KR', {maximumFractionDigits:4});
 export const number = v => numbers.format(v);
 function delta(v, unit) { return (v > 0 ? '+' : '') + number(v) + unit; }
-const order = ['NST_RATE_CRITICAL','NST_RATE_CRITICAL_DAMAGE','NST_NV_RATE_ATK','NST_TURN_SPEED','NST_RATE_EFFECT_HIT','NST_RATE_HIT','NST_ATK','NST_HP','NST_DEF','NST_RATE_EFFECT_EVADE'];
+const headline = ['NST_RATE_CRITICAL','NST_RATE_CRITICAL_DAMAGE','NST_TURN_SPEED'];
+const order = ['NST_NV_RATE_ATK','NST_RATE_EFFECT_HIT','NST_RATE_HIT','NST_ATK','NST_HP','NST_DEF','NST_RATE_EFFECT_EVADE'];
+
+function mainStats(data, state, mods) {
+  const base = heroBase(data.baseline,state.unit,state.grade,state.passiveLevel,state.blossom);
+  let critDamage;
+  const rows = headline.map(key => {
+    const {name,unit} = data.stats[key], start = base[key], bonus = mods.get(key) || 0;
+    const total = Math.min(start + bonus, data.baseline.caps[key] ?? Infinity);
+    if (key === 'NST_RATE_CRITICAL_DAMAGE') critDamage = total;
+    const capped = total < start + bonus ? '<small>상한 적용</small>' : '';
+    return `<tr data-stat="${key}"><th scope="row">${esc(name)}</th><td>${number(start)}${unit}</td><td>${delta(bonus,unit ? '%p' : '')}</td><td>${number(total)}${unit}${capped}</td></tr>`;
+  }).join('');
+  return `<table class="stat-table graduate-core"><caption>${esc(data.units.get(state.unit).displayName)} · 장비 없는 졸업</caption><thead><tr><th scope="col">능력치</th><th scope="col">구원자 기본</th><th scope="col">여정</th><th scope="col">합계</th></tr></thead><tbody>${rows}</tbody></table><p class="table-note">치명타 피해는 게임 능력치 창과 같은 <b>추가 피해</b>입니다. 적의 피해 감소가 없다면 치명타는 일반 피해의 ${number(100+critDamage)}%입니다. 기본값에는 선택한 공명·고유 패시브만 포함합니다. 장비, 리더 보너스, 전투 중 발동 효과는 제외합니다.</p>`;
+}
 
 export function setupAxes(data, state) {
   document.querySelector('#axis-fields').innerHTML = data.grad.attributes.map(({key,name}, i) => `<label>${esc(name)}<input type="number" id="axis-${key}" data-axis="${i}" inputmode="numeric" min="0" step="1" aria-describedby="training-hint" value="${esc(state.axes[i])}"><span class="grade" id="grade-${key}"></span></label>`).join('');
 }
 
-export function renderReport(data, state, plan) {
+export function renderReport(data, state, plan, price) {
   const {max} = data.grad.difficulties.find(d => d.id === state.difficulty);
   const values = {};
   const bad = [], missing = [];
@@ -38,7 +53,8 @@ export function renderReport(data, state, plan) {
     for (const row of graduation(data.grad,state.unit,complete))
       if (values[axes.get(row.stat).key] != null) training.set(row.stat,row.value);
   }
-  const keys = new Set([...order.filter(k => data.stats[k] || axes.has(k)), ...axes.keys(), ...plan.mods.keys()]);
+  const keys = new Set([...order,...axes.keys(),...plan.mods.keys()]);
+  for (const key of headline) keys.delete(key);
   const rows = [];
   for (const key of keys) {
     const axis = axes.get(key);
@@ -48,9 +64,7 @@ export function renderReport(data, state, plan) {
     const known = Boolean(state.unit && (!axis || training.has(key)));
     rows.push(`<tr data-stat="${esc(key)}"><th scope="row">${esc(info.name)}</th><td>${state.unit ? delta(m,info.unit) : '—'}</td><td>${known ? delta(val,info.unit) : '—'}</td><td>${known ? delta(m+val,info.unit) : '—'}</td></tr>`);
   }
-  const status = state.unit ? `학습 ${plan.learned.length}개 · 할인 전 기본 ${number(plan.points)} PP` : '구원자를 먼저 선택하세요.';
-  const notice = '— 는 미계산입니다. 입력하지 않은 훈련값은 0으로 보지 않습니다. 고정 수치와 증가율도 따로 표시합니다.';
-  document.getElementById('stat-sheet').innerHTML = `<p class="pp-total">${esc(status)}</p><table class="stat-table"><caption class="sr-only">졸업 전투 능력치 변화량</caption><thead><tr><th scope="col">능력치</th><th scope="col">잠재력</th><th scope="col">훈련</th><th scope="col">합계</th></tr></thead><tbody>${rows.join('')}</tbody></table><p class="table-note">${notice}</p>`;
-  const effects = document.getElementById('learned-effects');
-  effects.innerHTML = plan.learned.length ? `<h3>학습한 효과</h3><p>발동 조건이 있는 효과는 항상 켜진 능력치로 합산하지 않습니다.</p><ul>${plan.learned.map(({name,row}) => `<li><b>${esc(name)} · Lv.${row.level}</b><span>${esc(row.description)}</span></li>`).join('')}</ul>` : '';
+  const spend = `<div class="spend"><span>예상 PP 소모 총합</span><strong id="pp-total">${number(price.total)} PP</strong><small>${plan.learned.length}개 반영 · 할인 전 ${number(price.base)} PP · 절약 ${number(price.saved)} PP</small></div>`;
+  const rest = `<table class="stat-table extra-stats"><caption>그 밖의 여정 증가분</caption><thead><tr><th scope="col">능력치</th><th scope="col">잠재스킬</th><th scope="col">훈련</th><th scope="col">증가분</th></tr></thead><tbody>${rows.join('')}</tbody></table><p class="table-note">— 는 훈련값 미입력입니다. 이 표는 구원자 기본값을 제외한 증가분만 표시합니다.</p>`;
+  document.getElementById('stat-sheet').innerHTML = spend + mainStats(data,state,plan.mods) + rest;
 }

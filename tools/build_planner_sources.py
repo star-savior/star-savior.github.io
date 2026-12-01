@@ -125,7 +125,7 @@ def victory_routes(tables, events, localize):
         eids = sorted({eid for _, eid in tiers.values()})
         if tiers.keys() != HUNT_TIERS.keys() or any(eid in routes for eid in eids):
             raise ValueError(f'Incomplete or ambiguous hunt opportunity: {scenario}/{turn}/{board}/{family}')
-        slots.append(eids)
+        slots.append({eid: [int(t) for t, (_, win) in tiers.items() if win == eid] for eid in eids})
         for eid in eids:
             routes[eid] = {'difficulties': [scenario], 'turn': turn, 'request': request,
                            'exclusive': f'request-{scenario}-{turn}', 'source': f'{turn}턴 · {request} 승리'}
@@ -149,7 +149,7 @@ def hunt_signature(eid, editions, rows):
     return tuple(signature)
 
 
-def hunt_event(variants):
+def hunt_event(variants, ranks):
     first = variants[0]
     event = {**first, 'variantIds': [v['id'] for v in variants[1:]]}
     if len(variants) == 1:
@@ -172,17 +172,19 @@ def hunt_event(variants):
                 raise ValueError(f'Inconsistent definition of hunt reward {key}')
         shared.append(reward)
     event['outcomes'] = [{'anchor': 1, 'success': shared}]
+    event['tiers'] = sorted(({'tier': t, 'rewards': v['outcomes'][0]['success']}
+                             for v in variants for t in ranks[v['id']]), key=lambda r: r['tier'])
     return event
 
 
 def merge_hunts(slots, editions, rows):
     for slot in slots:
         compatible = defaultdict(list)
-        for eid in slot:  # sorted source IDs of this physical request board and tier family
+        for eid in sorted(slot):
             compatible[hunt_signature(eid, editions[eid], rows)].append(eid)
         for ids in compatible.values():
             first = ids[0]
-            editions[first] = {uid: hunt_event([editions[eid][uid] for eid in ids]) for uid in editions[first]}
+            editions[first] = {uid: hunt_event([editions[eid][uid] for eid in ids], slot) for uid in editions[first]}
             for alias in ids[1:]:
                 del editions[alias]
 
@@ -388,6 +390,43 @@ def scenario_group(tables, details, rewards, localize):
                                  'otherRewards': other_rewards, 'options': options}}
 
 
+def reward_notes(tables, events, ko):
+    """Only the descriptions of buff, item and training-potential rewards shown in the planner."""
+    used = {k: {} for k in ('buff', 'item', 'statPotential')}
+    for event in events:
+        bundles = [r['rewards'] for r in event.get('tiers', ())]
+        bundles.extend(o[side] for o in event['outcomes'] for side in ('success', 'failure') if side in o)
+        for bundle in bundles:
+            for reward in bundle:
+                for r in reward.get('candidates', (reward,)):
+                    if r['kind'] in used:
+                        used[r['kind']].setdefault(r['name'], set()).add(r.get('id'))
+    notes = {}
+    for kind, files, id_key, name_key, desc_key in (
+        ('buff', ['JOURNEY_BUFF_TEMPLET'], 'JourneyBuffId', 'JourneyBuffName', 'JourneyBuffDesc'),
+        ('item', ['JOURNEY_ITEM_TEMPLET_1', 'JOURNEY_ITEM_TEMPLET_2'], 'ItemId', 'ItemName', 'ItemDesc'),
+        ('statPotential', ['STAT_POTENTIAL_TEMPLET'], 'PotenId', 'PotenName', 'PotenDesc'),
+    ):
+        result = {}
+        for file in files:
+            for row in production(tables[file]):
+                if not ko.has(row[name_key]):
+                    continue
+                name = ko(row[name_key])
+                wanted = used[kind].get(name)
+                if not wanted or (None not in wanted and row[id_key] not in wanted):
+                    continue
+                desc = ko(row[desc_key])
+                if kind == 'buff' and row.get('TurnCount', 0) > 0:
+                    desc += f' ({row["TurnCount"]}턴)'
+                if result.setdefault(name, desc) != desc:
+                    raise ValueError(f'A reward name needs edition-specific descriptions: {name}')
+        if result.keys() != used[kind].keys():
+            raise ValueError(f'Unresolved {kind} rewards: {used[kind].keys() - result.keys()}')
+        notes[kind] = result
+    return notes
+
+
 def build(tables, lookup, scripts, card_catalog):
     if ((lookup['build'], lookup['menu_build'], lookup['menu_catalog_sha256']) != (278314, BUILD, CATALOG_SHA256)
             or (scripts['build'], scripts['catalog_sha256']) != (BUILD, CATALOG_SHA256) or card_catalog['build'] != BUILD):
@@ -475,6 +514,8 @@ def build(tables, lookup, scripts, card_catalog):
                     ids.update(r['id'] for r in reward.get('candidates', (reward,)) if r['kind'] == 'potential')
     return {'build': BUILD, 'date': DATE, 'source': {'catalogSha256': CATALOG_SHA256, 'rowsSha256': ROWS_SHA,
             'menusSha256': CONTROLS_SHA, 'lookupSha256': LOOKUP_SHA},
+            'rewardNotes': reward_notes(tables, [*shared, *(e for h in heroes.values() for e in h['events']),
+                                                 *(e for es in card_catalog['cards'].values() for e in es)], localize),
             'rules': {'starter': '일반 잠재력 분류만으로 시작 시 제공되는 것은 아닙니다. 모든 구원자에게 무조건 부여되는 시작 잠재력은 확인되지 않았습니다.',
                       'resonance': localize('SI_GUIDE_DESC_10703'), 'maxResonanceGrade': 10,
                       'inheritance': localize('SI_GUIDE_DESC_40304'), 'blessingConversion': localize('SI_GUIDE_DESC_50406'),
