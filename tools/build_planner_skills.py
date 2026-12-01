@@ -6,8 +6,9 @@ Run after build_planner_sources.py. Only abilities linked by the reviewed planne
 sources or public Arcana events are exported, not the full potential table.
 `points` is the base PP for that step, before any discount. `modifiers` is the
 whole contribution at that level, not an increment over the previous level.
-`effectTags` and the Arcana-only `cardAmounts` are display data. Never sum
-their conditional effects, chances or stack limits into the graduation sheet.
+The Arcana rankings are display data: `alwaysAmounts` contains only learned
+PotenLevelStat modifiers. `cardAmounts` also includes triggered effects, which
+must never be added to graduation stats.
 """
 import argparse
 from collections import defaultdict
@@ -218,6 +219,12 @@ def triggered_amounts(signal, buff, text, group):
         yield BUFF_ACTIONS['SpeedGaugeUp'], f'{rate:+g}% ({note})', rate
 
 
+def summarize_amounts(amounts):
+    # Compare one stated effect at a time, not a sum of rewards/conditions.
+    return {tag: {'text': ' / '.join(line for line, _ in values), 'peak': max(v for _, v in values)}
+            for tag, values in amounts.items()}
+
+
 def card_amounts(rows, skill, stat_units, signals, buffs, text):
     amounts = defaultdict(list)
     first, last = skill['levels'][0], skill['levels'][-1]
@@ -229,6 +236,9 @@ def card_amounts(rows, skill, stat_units, signals, buffs, text):
         if first['level'] != last['level']:
             amount += f" → {end_values[stat]:+g}{unit} (Lv.{first['level']}→{last['level']})"
         amounts[effect_name(stat, text)].append((amount, end_values[stat]))
+    # Take the permanent view before adding any combat signals. One skill can
+    # have a fixed stat and a separate conditional effect, even on the same tag.
+    always = summarize_amounts(amounts)
     for row in rows:
         group = [signals[code] for code in row.get('PotenLevelSe', ())]
         for signal in group:
@@ -239,9 +249,7 @@ def card_amounts(rows, skill, stat_units, signals, buffs, text):
                     amounts[tag].append((amount, peak))
     if set(amounts) != set(skill['effectTags']):
         raise ValueError(f"Incomplete card amounts for {skill['name']}: {sorted(amounts)} vs {skill['effectTags']}")
-    # Compare one stated effect at a time, not a sum of rewards/conditions.
-    return {tag: {'text': ' / '.join(line for line, _ in values), 'peak': max(v for _, v in values)}
-            for tag, values in amounts.items()}
+    return summarize_amounts(amounts), always
 
 
 def build(tables, sources, events):
@@ -279,7 +287,8 @@ def build(tables, sources, events):
                        'effectTags': effect_tags(rows, signals, buffs, text),
                        'levels': [project_level(r, stat_units, signals, buffs, text) for r in rows]}
         if pid in card_ids:
-            skills[pid]['cardAmounts'] = card_amounts(rows, skills[pid], stat_units, signals, buffs, text)
+            skill = skills[pid]
+            skill['cardAmounts'], skill['alwaysAmounts'] = card_amounts(rows, skill, stat_units, signals, buffs, text)
     return {'build': BUILD, 'date': DATE, 'locale': 'ko',
             'source': {'catalogSha256': CATALOG_SHA256, 'rowsSha256': digest,
                        'selectionSha256': selection},

@@ -4,10 +4,34 @@ const fold = text => String(text).normalize('NFC').toLocaleLowerCase('ko').repla
 const effectAliases = new Map([
   ['치명타 확률','치확'], ['치명타 피해','치피'], ['속도','속도'], ['효과 적중','효적'], ['효과 저항','효저'],
 ]);
+const ALL = 'cardAmounts', ALWAYS = 'alwaysAmounts';
+const amountLabel = (tag, amount) => `${effectAliases.get(tag) || tag} ${amount.text}`;
 
 function effectLabel(tag) {
   const short = effectAliases.get(tag);
   return short && short !== tag ? `${tag} (${short})` : tag;
+}
+
+function indexEffects(card, offered, skills, basis) {
+  const ids = new Set(), peaks = new Map();
+  const words = [card.name, card.owner, card.grade, card.stat, card.id];
+  for (const id of offered) {
+    const skill = skills[id], amounts = Object.entries(skill[basis]);
+    if (!amounts.length) continue;
+    ids.add(id);
+    words.push(skill.name);
+    // Don't match a mixed skill by the triggered clause of its description
+    // when only the learned stat is on display.
+    if (basis === ALL || !skill.levels.some(l => l.hasTriggeredEffect)) {
+      for (const level of skill.levels) words.push(level.description);
+    }
+    for (const [tag, amount] of amounts) {
+      peaks.set(tag, Math.max(peaks.get(tag) ?? -Infinity, amount.peak));
+      if (basis === ALWAYS) words.push(amount.text);
+    }
+  }
+  words.push(...[...peaks.keys()].map(effectLabel));
+  return {ids, peaks, terms: words.map(fold).join('|')};
 }
 
 function indexCards(data) {
@@ -22,14 +46,8 @@ function indexCards(data) {
       outcome.success?.forEach(include);
       outcome.failure?.forEach(include);
     }
-    const skills = [...ids].map(id => data.skills[id]);
-    const peaks = new Map();
-    for (const skill of skills) for (const [tag, amount] of Object.entries(skill.cardAmounts)) {
-      peaks.set(tag, Math.max(peaks.get(tag) ?? -Infinity, amount.peak));
-    }
-    const words = [card.name, card.owner, card.grade, card.stat, card.id,
-      ...[...peaks.keys()].map(effectLabel), ...skills.flatMap(s => [s.name, ...s.levels.map(l => l.description)])];
-    index.set(card.id, {card, ids, peaks, effects: potentials(ids, data.skills), terms: words.map(fold).join('|')});
+    index.set(card.id, {card, effects: potentials(ids, data.skills),
+      [ALL]: indexEffects(card, ids, data.skills, ALL), [ALWAYS]: indexEffects(card, ids, data.skills, ALWAYS)});
   }
   return index;
 }
@@ -42,10 +60,10 @@ function potentials(ids, skills) {
   const items = Array.from(ids, (id, order) => {
     const skill = skills[id];
     const levels = skill.levels.map(l => `<div><dt>Lv.${l.level}</dt><dd>${esc(l.description)}</dd></div>`).join('');
-    const amounts = skill.effectTags.map(tag => `<small class="deck-provider" data-effect="${esc(tag)}">${esc(effectAliases.get(tag) || tag)} ${esc(skill.cardAmounts[tag].text)}</small>`).join(' ');
+    const amounts = skill.effectTags.map(tag => `<small class="deck-provider" data-effect="${esc(tag)}">${esc(amountLabel(tag, skill[ALL][tag]))}</small>`).join(' ');
     return `<li data-skill="${id}" data-order="${order}"><details><summary><span class="deck-skill-line"><b>${esc(skill.name)}</b> ${amounts}</span></summary><dl>${levels}</dl></details></li>`;
   }).join('');
-  return `<div class="deck-potentials"><b>잠재력 후보</b>${items ? `<ul>${items}</ul>` : '<p>없음</p>'}</div>`;
+  return `<div class="deck-potentials"><b>잠재력 후보</b>${items ? `<ul>${items}</ul><p hidden>상시 효과 없음</p>` : '<p>없음</p>'}</div>`;
 }
 
 // Match whole effect names or aliases in a free-text query. Prefer the longest
@@ -70,19 +88,32 @@ function placeRows(list, rows) {
   });
 }
 
-function markProviders(scope, tags, order, skills) {
+function markProviders(scope, tags, order, skills, basis) {
   for (const list of scope.querySelectorAll('.deck-potentials ul')) {
+    let shown = 0;
     const rows = Array.from(list.children, row => {
-      let matched = false;
-      for (const amount of row.querySelectorAll('[data-effect]')) {
-        const match = tags.includes(amount.dataset.effect);
-        amount.toggleAttribute('data-match', match);
+      const amounts = skills[row.dataset.skill][basis];
+      let visible = false, matched = false;
+      for (const label of row.querySelectorAll('[data-effect]')) {
+        const tag = label.dataset.effect, amount = amounts[tag];
+        const match = !!amount && tags.includes(tag);
+        label.hidden = !amount;
+        label.toggleAttribute('data-match', match);
+        if (amount) {
+          visible = true;
+          const text = amountLabel(tag, amount);
+          if (label.textContent !== text) label.textContent = text;
+        }
         matched ||= match;
       }
-      const peak = skills[row.dataset.skill].cardAmounts[order]?.peak ?? -Infinity;
+      row.hidden = !visible;
+      if (visible) shown++;
+      const peak = amounts[order]?.peak ?? -Infinity;
       return {row, peak, rank: Number(row.dataset.order) + (matched ? 0 : list.childElementCount)};
     });
     placeRows(list, rows.sort((a,b) => highestFirst(a.peak,b.peak) || a.rank - b.rank));
+    list.hidden = !shown;
+    list.nextElementSibling.hidden = shown > 0;
   }
 }
 
@@ -93,7 +124,7 @@ export function setupDeck(root, data, state, onChange) {
   // Bind to this mount's children, not to the persistent page root.
   root.replaceChildren(editor);
   const offered = new Set();
-  for (const {ids} of cards.values()) for (const id of ids) offered.add(id);
+  for (const entry of cards.values()) for (const id of entry[ALL].ids) offered.add(id);
   const skillOptions = [...offered].sort((a,b) => data.skills[a].name.localeCompare(data.skills[b].name,'ko'))
     .map(id => `<option value="${id}">${esc(data.skills[id].name)}</option>`).join('');
   const available = new Set([...offered].flatMap(id => data.skills[id].effectTags));
@@ -115,12 +146,13 @@ export function setupDeck(root, data, state, onChange) {
     <label>훈련<select data-training><option value="">모든 훈련</option>${['힘','체력','인내','집중','보호'].map(s => `<option>${s}</option>`).join('')}</select></label>
     <label>잠재력 이름<select data-potential><option value="">모든 잠재력</option><option value="0">잠재력 없음</option>${skillOptions}</select></label></div>
     <details class="deck-effect-filter"><summary>잠재력 효과 <span data-effect-summary></span></summary>
-    <fieldset><legend>고른 효과가 모두 후보에 있는 카드만 표시합니다. 카드 아래에는 해당 효과를 주는 잠재력이 먼저 나옵니다. 조건부 효과도 포함합니다.</legend>
+    <fieldset><legend>고른 효과가 모두 후보에 있는 카드만 표시합니다. 카드 아래에는 해당 효과를 주는 잠재력이 먼저 나옵니다.</legend>
     <div class="deck-effect-options">${effectOptions}</div></fieldset></details>
     <div class="deck-results"><p role="status" data-results></p>
+    <label class="deck-always"><input type="checkbox" data-always-only aria-describedby="deck-always-note">상시 효과만</label>
     <label class="deck-sort" hidden>카드 정렬<select data-sort-effect aria-describedby="deck-sort-note"></select></label>
     <button type="button" data-reset-filters>필터 초기화</button></div>
-    <p class="deck-sort-note" id="deck-sort-note" hidden>카드마다 선택한 효과의 가장 큰 수치 한 항목을 비교합니다. 최대 레벨·중첩을 기준으로 하며 여러 효과를 더하지 않습니다.<span hidden> 회복과 연쇄 피해는 실제 양이 아닌 1회 계수(%)를 비교합니다.</span></p>
+    <p class="deck-sort-note" id="deck-sort-note" hidden><span data-peak-note>카드마다 선택한 효과의 가장 큰 수치 한 항목을 비교합니다. 최대 레벨·중첩을 기준으로 하며 여러 효과를 더하지 않습니다.</span><span id="deck-always-note" hidden>상시 상승량은 학습 즉시 적용되는 최대 레벨 수치입니다. 턴 시작·피격·중첩은 순위에서 제외합니다. 펼친 레벨 설명은 원문입니다.</span><span data-ratio-note hidden> 회복과 연쇄 피해는 실제 양이 아닌 1회 계수(%)를 비교합니다.</span></p>
     <ul class="deck-catalog" aria-label="검색된 카드와 잠재력"></ul></section>`;
 
   const find = selector => editor.querySelector(selector);
@@ -130,9 +162,10 @@ export function setupDeck(root, data, state, onChange) {
   const reset = find('[data-reset-filters]');
   const effectFilter = find('.deck-effect-filter'), effectSummary = find('[data-effect-summary]');
   const sort = find('[data-sort-effect]'), sortNote = find('#deck-sort-note');
+  const alwaysOnly = find('[data-always-only]');
   let active = state.deck.indexOf(0);
   let providerTags = [];
-  let sortTag = '';
+  let sortTag = '', basis = ALL;
   // Keep the gallery mounted: filtering or choosing a slot must not close effect previews.
   catalog.innerHTML = [...cards.values()].map(({card,effects}) =>
     `<li class="deck-card" tabindex="-1"><button type="button" class="deck-face" data-pick="${card.id}"><span class="deck-strip"></span>${illustration(card)}</button>${effects}</li>`).join('');
@@ -153,7 +186,7 @@ export function setupDeck(root, data, state, onChange) {
       const {card, effects} = cards.get(id);
       return `<li class="deck-card" data-active="${active === i}"><button type="button" class="deck-face" data-replace="${i}" aria-label="${i + 1}번 칸: ${esc(card.name)} (${esc(card.owner)}) 교체"><span class="deck-strip"><b>${i + 1}번 칸</b><span>교체</span></span>${illustration(card)}</button>${effects}<button type="button" class="deck-remove" data-remove="${i}" aria-label="${i + 1}번 칸의 ${esc(card.name)} 빼기">이 칸 비우기</button></li>`;
     }).join('');
-    if (providerTags.length) markProviders(held, providerTags, sortTag, data.skills);
+    if (providerTags.length || basis === ALWAYS) markProviders(held, providerTags, sortTag, data.skills, basis);
   }
 
   function occupiedElsewhere(card) {
@@ -199,41 +232,52 @@ export function setupDeck(root, data, state, onChange) {
     const words = search.value.trim().split(/\s+/).filter(Boolean).map(fold);
     const rarity = grade.value, stat = training.value, skill = potential.value === '' ? null : Number(potential.value);
     const selected = [...effectFilter.querySelectorAll('input:checked')].map(input => input.value);
-    const explain = selected.length ? selected : effectsInQuery(words, queryNames, maxEffectWords);
+    const nextBasis = alwaysOnly.checked ? ALWAYS : ALL;
+    const queried = !selected.length || nextBasis === ALWAYS ? effectsInQuery(words, queryNames, maxEffectWords) : [];
+    const explain = selected.length ? selected : queried;
+    const required = nextBasis === ALWAYS ? selected.concat(queried) : selected;
     const changed = explain.length !== providerTags.length || explain.some((tag, i) => tag !== providerTags[i]);
     if (changed) updateSortOptions(explain);
     const order = sort.value;
-    if (changed || order !== sortTag) {
+    const reorder = order !== sortTag || nextBasis !== basis;
+    if (changed || reorder) {
+      basis = nextBasis;
       providerTags = explain;
-      markProviders(catalog, explain, order, data.skills);
-      markProviders(held, explain, order, data.skills);
+      markProviders(catalog, explain, order, data.skills, basis);
+      markProviders(held, explain, order, data.skills, basis);
     }
-    if (order !== sortTag) {
+    if (reorder) {
       sortTag = order;
       const rows = order ? catalogRows.slice().sort((a,b) =>
-        highestFirst(a.entry.peaks.get(order) ?? -Infinity, b.entry.peaks.get(order) ?? -Infinity)) : catalogRows;
+        highestFirst(a.entry[basis].peaks.get(order) ?? -Infinity, b.entry[basis].peaks.get(order) ?? -Infinity)) : catalogRows;
       placeRows(catalog, rows);
-      sortNote.hidden = !order;
-      sortNote.firstElementChild.hidden = order !== '생명력 회복' && order !== '연쇄 피해';
+      sortNote.hidden = !order && basis === ALL;
+      find('[data-peak-note]').hidden = basis === ALWAYS;
+      find('#deck-always-note').hidden = basis === ALL;
+      find('[data-ratio-note]').hidden = basis === ALWAYS || (order !== '생명력 회복' && order !== '연쇄 피해');
     }
     let count = 0;
-    for (const {row,entry:{card,ids,peaks,terms}} of catalogRows) {
-      const visible = (!rarity || card.grade === rarity) && (!stat || card.stat === stat)
+    for (const {row,entry} of catalogRows) {
+      const {card} = entry, {ids,peaks,terms} = entry[basis];
+      const visible = (basis === ALL || ids.size > 0) && (!rarity || card.grade === rarity) && (!stat || card.stat === stat)
         && (skill === null || (skill === 0 ? !ids.size : ids.has(skill)))
-        && selected.every(tag => peaks.has(tag)) && words.every(w => terms.includes(w));
+        && required.every(tag => peaks.has(tag)) && words.every(w => terms.includes(w));
       row.hidden = !visible;
       if (visible) count++;
     }
-    find('[data-results]').textContent = !count ? '조건에 맞는 카드가 없습니다. 검색어나 필터를 바꿔 보세요.'
+    const empty = basis === ALWAYS ? '조건에 맞는 상시 효과가 없습니다. 다른 효과를 고르거나 ‘상시 효과만’을 꺼 보세요.'
+      : '조건에 맞는 카드가 없습니다. 검색어나 필터를 바꿔 보세요.';
+    find('[data-results]').textContent = !count ? empty
       : count === cards.size ? `전체 ${count}장` : `전체 ${cards.size}장 중 ${count}장`;
     effectSummary.textContent = selected.length ? selected.map(tag => effectAliases.get(tag) || tag).join(' · ') : '전체 (치확·치피·속도 등)';
-    reset.disabled = !search.value && !rarity && !stat && skill === null && !selected.length;
+    reset.disabled = !search.value && !rarity && !stat && skill === null && !selected.length && basis === ALL;
   }
   search.addEventListener('input', filter);
-  for (const select of [grade,training,potential,sort]) select.addEventListener('change',filter);
+  for (const control of [grade,training,potential,sort,alwaysOnly]) control.addEventListener('change',filter);
   effectFilter.addEventListener('change', filter);
   reset.addEventListener('click',() => {
     search.value = grade.value = training.value = potential.value = '';
+    alwaysOnly.checked = false;
     for (const input of effectFilter.querySelectorAll('input:checked')) input.checked = false;
     filter(); search.focus();
   });
